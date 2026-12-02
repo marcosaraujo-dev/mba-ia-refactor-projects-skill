@@ -45,18 +45,7 @@ src/  (ou a raiz, se o projeto já for assim)
 
 ## Compatibilidade de contrato
 
-Preserve caminhos, métodos, status, nomes de campos e textos de mensagens. Exceções permitidas, sempre declaradas
-no relatório:
-
-1. Remover da resposta senha, hash, segredo e configuração interna.
-2. Endpoint administrativo, destrutivo em massa ou de execução arbitrária: **continua existindo**, mas exige
-   um token vindo de variável de ambiente (`ADMIN_TOKEN`), enviado em header (`X-Admin-Token`).
-   Sem a variável definida ou sem o header correto: **403**. Comparação em tempo constante.
-3. Atribuir papel privilegiado pelo cliente passa a exigir o mesmo token.
-4. Rejeitar com 4xx entradas inválidas que antes causavam 500 ou corrompiam dados.
-
-Proteger todas as rotas comuns com autenticação mudaria o contrato de todos os clientes: quando faltar,
-registre como pendência recomendada em vez de impor.
+Siga [contract-policy.md](contract-policy.md) e o `Contract Changes` aprovado.
 
 ## Projeto que já tem camadas
 

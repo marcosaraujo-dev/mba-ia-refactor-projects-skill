@@ -50,5 +50,5 @@ Total: <n> findings
 - Caminhos relativos à raiz do projeto; linhas obtidas da leitura do arquivo.
 - Cada ID do catálogo pode aparecer em mais de um finding quando as causas são distintas.
 - Nunca copie valores de segredos para o relatório: cite o nome da variável e a linha.
-- `Contract Changes` precisa ser completo: é o que o usuário aprova ao responder `y`.
+- `Contract Changes` segue [contract-policy.md](contract-policy.md) e precisa ser completo: é o que o usuário aprova ao responder `y`.
 - A linha da pergunta de confirmação é impressa na conversa, depois do relatório; não faz parte do arquivo.

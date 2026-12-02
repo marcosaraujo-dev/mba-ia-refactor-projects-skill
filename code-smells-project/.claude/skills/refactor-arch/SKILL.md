@@ -27,7 +27,7 @@ Leia cada arquivo **somente quando chegar à fase que o usa**. Scripts são exec
 | Fase | Ler | Executar |
 |---|---|---|
 | 1 | [project-analysis.md](references/project-analysis.md) | `inventory.py` |
-| 2 | [anti-patterns-catalog.md](references/anti-patterns-catalog.md), [deprecated-apis.md](references/deprecated-apis.md), [audit-report-template.md](references/audit-report-template.md) e a nota da stack detectada | `scan_signals.py`, `validate_report.py` |
+| 2 | [anti-patterns-catalog.md](references/anti-patterns-catalog.md), [deprecated-apis.md](references/deprecated-apis.md), [audit-report-template.md](references/audit-report-template.md), [contract-policy.md](references/contract-policy.md) e a nota da stack detectada | `scan_signals.py`, `validate_report.py` |
 | 3 | [mvc-guidelines.md](references/mvc-guidelines.md), [playbook/index.md](references/playbook/index.md) (e só os arquivos que ele indicar), [validation.md](references/validation.md) | `smoke_test.py` |
 
 Notas por stack (leia apenas a detectada; para outras stacks, siga o núcleo genérico):
@@ -66,10 +66,11 @@ Routes:        <n> endpoints
 3. Percorra o catálogo inteiro por leitura: God Class, regra de negócio fora do lugar, transação,
    autorização e duplicação não aparecem em busca textual.
 4. Verifique APIs e dependências deprecated para as versões detectadas. Se não houver nenhuma, diga isso.
-5. Escreva o relatório conforme o template em um arquivo **temporário** (fora do projeto) e valide:
+5. Escreva `Contract Changes` seguindo `contract-policy.md`; nenhuma rota original é removida.
+6. Escreva o relatório conforme o template em um arquivo **temporário** (fora do projeto) e valide:
    `python "${CLAUDE_SKILL_DIR}/scripts/validate_report.py" <relatorio.md> --root .`
    Corrija até passar.
-6. Imprima o relatório completo na conversa e **encerre o turno** com a linha:
+7. Imprima o relatório completo na conversa e **encerre o turno** com a linha:
 
 ```
 Phase 2 complete. Proceed with refactoring (Phase 3)? [y/n]
