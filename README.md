@@ -221,33 +221,266 @@ Sem token, as rotas administrativas respondem 403.
 
 ### Logs das aplicações após a refatoração
 
-Trechos do clone limpo (horários omitidos):
+Gerados em 02/12/2026 por um roteiro de testes que copia cada projeto para um diretório temporário, sobe a
+aplicação, chama as rotas (sucesso e erro) e grava as respostas e a saída do servidor. As requisições usam
+`ADMIN_TOKEN` de teste; os casos sem token estão indicados. Nos logs, horários e avisos do servidor de
+desenvolvimento foram omitidos.
+
+#### `code-smells-project` — 36 requisições, 19 rotas, nenhuma resposta 5xx
+
+<details>
+<summary>Requisições e status</summary>
 
 ```
-# code-smells-project
+200  GET /
+200  GET /health
+200  GET /produtos
+200  GET /produtos/1
+404  GET /produtos/999
+200  GET /produtos/busca?q=Mouse
+200  GET /produtos/busca?categoria=moveis&preco_min=100&preco_max=5000
+201  POST /produtos
+400  POST /produtos
+400  POST /produtos
+400  POST /produtos
+200  PUT /produtos/11
+404  PUT /produtos/999
+200  DELETE /produtos/11
+404  DELETE /produtos/999
+200  GET /usuarios
+200  GET /usuarios/1
+404  GET /usuarios/999
+201  POST /usuarios
+400  POST /usuarios
+200  POST /login
+200  POST /login
+401  POST /login
+401  POST /login
+400  POST /login
+201  POST /pedidos
+400  POST /pedidos
+400  POST /pedidos
+400  POST /pedidos
+200  GET /pedidos
+200  GET /pedidos/usuario/2
+200  PUT /pedidos/1/status
+400  PUT /pedidos/1/status
+200  GET /relatorios/vendas
+200  POST /admin/query
+200  POST /admin/reset-db
+403  POST /admin/query   (sem token)
+403  POST /admin/reset-db   (sem token)
+```
+
+</details>
+
+<details>
+<summary>Log do servidor</summary>
+
+```
 INFO __main__: servidor iniciado em http://127.0.0.1:5000
  * Serving Flask app 'src.factory'
  * Debug mode: off
-"GET /health HTTP/1.1" 200 -
-"GET /produtos HTTP/1.1" 200 -
-"GET /produtos/999 HTTP/1.1" 404 -
+ * Running on http://127.0.0.1:5000
+"GET / HTTP/1.1" 200
+"GET /health HTTP/1.1" 200
+"GET /produtos HTTP/1.1" 200
+"GET /produtos/1 HTTP/1.1" 200
+"GET /produtos/999 HTTP/1.1" 404
+"GET /produtos/busca?q=Mouse HTTP/1.1" 200
+"GET /produtos/busca?categoria=moveis&preco_min=100&preco_max=5000 HTTP/1.1" 200
 INFO src.services.produto_service: produto 11 criado
+"POST /produtos HTTP/1.1" 201
+"POST /produtos HTTP/1.1" 400
+"POST /produtos HTTP/1.1" 400
+"POST /produtos HTTP/1.1" 400
+"PUT /produtos/11 HTTP/1.1" 200
+"PUT /produtos/999 HTTP/1.1" 404
+INFO src.services.produto_service: produto 11 excluído
+"DELETE /produtos/11 HTTP/1.1" 200
+"DELETE /produtos/999 HTTP/1.1" 404
+"GET /usuarios HTTP/1.1" 200
+"GET /usuarios/1 HTTP/1.1" 200
+"GET /usuarios/999 HTTP/1.1" 404
+INFO src.services.usuario_service: usuário 4 criado
+"POST /usuarios HTTP/1.1" 201
+"POST /usuarios HTTP/1.1" 400
+INFO src.services.usuario_service: login do usuário 4
+"POST /login HTTP/1.1" 200
+INFO src.services.usuario_service: login do usuário 2
+"POST /login HTTP/1.1" 200
+WARNING src.services.usuario_service: tentativa de login recusada
+"POST /login HTTP/1.1" 401
+WARNING src.services.usuario_service: tentativa de login recusada
+"POST /login HTTP/1.1" 401
+"POST /login HTTP/1.1" 400
+INFO src.services.notificacao_service: envio simulado por e-mail: pedido 1 do usuário 2
+INFO src.services.notificacao_service: envio simulado por SMS: pedido 1 do usuário 2
+INFO src.services.notificacao_service: envio simulado por push: pedido 1 do usuário 2
+"POST /pedidos HTTP/1.1" 201
+"POST /pedidos HTTP/1.1" 400
+"POST /pedidos HTTP/1.1" 400
+"POST /pedidos HTTP/1.1" 400
+"GET /pedidos HTTP/1.1" 200
+"GET /pedidos/usuario/2 HTTP/1.1" 200
+INFO src.services.notificacao_service: pedido 1 aprovado: preparar envio
+"PUT /pedidos/1/status HTTP/1.1" 200
+"PUT /pedidos/1/status HTTP/1.1" 400
+"GET /relatorios/vendas HTTP/1.1" 200
+"POST /admin/query HTTP/1.1" 200
+WARNING src.services.admin_service: banco de dados resetado
+"POST /admin/reset-db HTTP/1.1" 200
+```
 
-# ecommerce-api-legacy
+</details>
+
+#### `ecommerce-api-legacy` — 8 requisições, 3 rotas, nenhuma resposta 5xx
+
+<details>
+<summary>Requisições e status</summary>
+
+```
+200  POST /api/checkout
+400  POST /api/checkout
+200  POST /api/checkout
+404  POST /api/checkout
+400  POST /api/checkout
+200  GET /api/admin/financial-report
+200  DELETE /api/users/1
+200  GET /api/admin/financial-report
+403  GET /api/admin/financial-report   (sem token)
+403  DELETE /api/users/1   (sem token)
+403  GET /api/admin/financial-report   (sem token)
+```
+
+</details>
+
+<details>
+<summary>Log do servidor</summary>
+
+```
+> desafio-arquitetura-ia-boilerplate@1.0.0 start
 > node src/app.js
 INFO LMS API rodando na porta 3000
 INFO Checkout concluído: curso 2, usuário 2, matrícula 2
 INFO Checkout concluído: curso 2, usuário 1, matrícula 3
+```
 
-# task-manager-api
+</details>
+
+#### `task-manager-api` — 43 requisições, 22 rotas, nenhuma resposta 5xx
+
+<details>
+<summary>Requisições e status</summary>
+
+```
+200  GET /
+200  GET /health
+200  GET /tasks
+200  GET /tasks/1
+404  GET /tasks/999
+201  POST /tasks
+400  POST /tasks
+400  POST /tasks
+400  POST /tasks
+404  POST /tasks
+400  POST /tasks
+200  PUT /tasks/11
+404  PUT /tasks/999
+200  GET /tasks/search?q=bug
+200  GET /tasks/search?status=pending&priority=1&user_id=1
+200  GET /tasks/stats
+200  DELETE /tasks/11
+404  DELETE /tasks/999
+200  GET /users
+200  GET /users/1
+404  GET /users/999
+201  POST /users
+409  POST /users
+400  POST /users
+200  PUT /users/4
+404  PUT /users/999
+200  GET /users/1/tasks
+404  GET /users/999/tasks
+200  POST /login
+401  POST /login
+400  POST /login
+200  DELETE /users/4
+404  DELETE /users/999
+200  GET /reports/summary
+200  GET /reports/user/1
+404  GET /reports/user/999
+200  GET /categories
+201  POST /categories
+400  POST /categories
+200  PUT /categories/5
+404  PUT /categories/999
+200  DELETE /categories/5
+404  DELETE /categories/999
+403  POST /users   (role admin, sem token)
+201  POST /users   (role admin, com token)
+```
+
+</details>
+
+<details>
+<summary>Log do servidor</summary>
+
+```
  * Serving Flask app 'app'
  * Debug mode: off
  * Running on http://127.0.0.1:5000
-"GET /tasks HTTP/1.1" 200 -
+"GET / HTTP/1.1" 200
+"GET /health HTTP/1.1" 200
+"GET /tasks HTTP/1.1" 200
+"GET /tasks/1 HTTP/1.1" 200
+"GET /tasks/999 HTTP/1.1" 404
 INFO services.task_service: task criada: id=11
-"POST /tasks HTTP/1.1" 201 -
-"GET /tasks/999 HTTP/1.1" 404 -
+"POST /tasks HTTP/1.1" 201
+"POST /tasks HTTP/1.1" 400
+"POST /tasks HTTP/1.1" 400
+"POST /tasks HTTP/1.1" 400
+"POST /tasks HTTP/1.1" 404
+"POST /tasks HTTP/1.1" 400
+INFO services.task_service: task atualizada: id=11
+"PUT /tasks/11 HTTP/1.1" 200
+"PUT /tasks/999 HTTP/1.1" 404
+"GET /tasks/search?q=bug HTTP/1.1" 200
+"GET /tasks/search?status=pending&priority=1&user_id=1 HTTP/1.1" 200
+"GET /tasks/stats HTTP/1.1" 200
+INFO services.task_service: task deletada: id=11
+"DELETE /tasks/11 HTTP/1.1" 200
+"DELETE /tasks/999 HTTP/1.1" 404
+"GET /users HTTP/1.1" 200
+"GET /users/1 HTTP/1.1" 200
+"GET /users/999 HTTP/1.1" 404
+INFO services.user_service: usuário criado: id=4
+"POST /users HTTP/1.1" 201
+"POST /users HTTP/1.1" 409
+"POST /users HTTP/1.1" 400
+"PUT /users/4 HTTP/1.1" 200
+"PUT /users/999 HTTP/1.1" 404
+"GET /users/1/tasks HTTP/1.1" 200
+"GET /users/999/tasks HTTP/1.1" 404
+"POST /login HTTP/1.1" 200
+"POST /login HTTP/1.1" 401
+"POST /login HTTP/1.1" 400
+INFO services.user_service: usuário deletado: id=4
+"DELETE /users/4 HTTP/1.1" 200
+"DELETE /users/999 HTTP/1.1" 404
+"GET /reports/summary HTTP/1.1" 200
+"GET /reports/user/1 HTTP/1.1" 200
+"GET /reports/user/999 HTTP/1.1" 404
+"GET /categories HTTP/1.1" 200
+"POST /categories HTTP/1.1" 201
+"POST /categories HTTP/1.1" 400
+"PUT /categories/5 HTTP/1.1" 200
+"PUT /categories/999 HTTP/1.1" 404
+"DELETE /categories/5 HTTP/1.1" 200
+"DELETE /categories/999 HTTP/1.1" 404
 ```
+
+</details>
 
 ### Mudanças de comportamento
 
