@@ -118,4 +118,5 @@ PHASE 3: REFACTORING COMPLETE
 ================================
 ```
 
-Não faça commit nem push; isso é decisão do usuário.
+Não faça commit nem push, e não altere o índice do git (`git add`, `git rm`, `git mv`): mova e apague arquivos
+com comandos comuns. Versionar é decisão do usuário.

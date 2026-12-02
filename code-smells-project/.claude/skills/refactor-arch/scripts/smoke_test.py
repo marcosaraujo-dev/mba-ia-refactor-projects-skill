@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -17,21 +18,29 @@ from common import setup_output
 
 COPY_IGNORE = shutil.ignore_patterns(".git", ".claude", "__pycache__", "*.db", "*.sqlite", "*.sqlite3",
                                      "instance", ".venv", "venv")
+TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?")
 BOOT_TIMEOUT_SECONDS = 90
 REQUEST_TIMEOUT_SECONDS = 20
 
 
-def shape(value, removed=()):
-    """Formato do corpo: chaves e tipos, sem os valores."""
+def normalize(value, ignored, volatile):
+    """Remove chaves ignoradas e troca o que é volátil (datas e chaves declaradas) por marcadores."""
     if isinstance(value, dict):
-        return {k: shape(v, removed) for k, v in sorted(value.items()) if k not in removed}
+        return {k: (f"<{type(v).__name__}>" if k in volatile else normalize(v, ignored, volatile))
+                for k, v in sorted(value.items()) if k not in ignored}
     if isinstance(value, list):
-        return [shape(value[0], removed)] if value else []
-    if isinstance(value, bool):
-        return "bool"
-    if isinstance(value, (int, float)):
-        return "number"
-    return type(value).__name__
+        return [normalize(v, ignored, volatile) for v in value]
+    if isinstance(value, str):
+        return TIMESTAMP.sub("<data>", value)
+    return value
+
+
+def has_key(value, name):
+    if isinstance(value, dict):
+        return name in value or any(has_key(v, name) for v in value.values())
+    if isinstance(value, list):
+        return any(has_key(v, name) for v in value)
+    return False
 
 
 def port_in_use(host, port):
@@ -102,19 +111,26 @@ def run(manifest, args):
     return results
 
 
-def difference(item, before, after):
+def difference(item, before, after, volatile):
     if "expect_status" in item:
         if after["status"] != item["expect_status"]:
             return f"status {after['status']}, esperado {item['expect_status']}"
         return None
     if after["status"] != before["status"]:
         return f"status {before['status']} -> {after['status']}: {str(after['body'])[:200]}"
+    remaining = [k for k in item.get("removed_keys", []) if has_key(after["body"], k)]
+    if remaining:
+        return f"campos que deveriam ter sido removidos ainda presentes: {remaining}"
     if item.get("ignore_body"):
         return None
-    removed = tuple(item.get("removed_keys", []))
-    old, new = shape(before["body"], removed), shape(after["body"], removed)
+    ignored = set(item.get("removed_keys", [])) | set(item.get("added_keys", []))
+    volatile = volatile | set(item.get("volatile_keys", []))
+    old = normalize(before["body"], ignored, volatile)
+    new = normalize(after["body"], ignored, volatile)
     if old != new:
-        return f"formato do corpo mudou\n    antes:  {json.dumps(old)[:300]}\n    depois: {json.dumps(new)[:300]}"
+        return "\n".join(["corpo mudou",
+                          "    antes:  " + json.dumps(old, ensure_ascii=False)[:300],
+                          "    depois: " + json.dumps(new, ensure_ascii=False)[:300]])
     return None
 
 
@@ -123,10 +139,11 @@ def compare(manifest, baseline, results):
     failures = 0
     for item, after in zip(manifest["requests"], results):
         before = previous.get(item["name"])
-        problem = difference(item, before, after) if before else "sem linha de base"
-        if "expect_status" in item and not item.get("reason"):
-            problem = problem or "expect_status exige 'reason'"
-        intended = "expect_status" in item or "removed_keys" in item or item.get("ignore_body")
+        volatile = set(manifest.get("volatile_keys", []))
+        problem = difference(item, before, after, volatile) if before else "sem linha de base"
+        intended = any(key in item for key in ("expect_status", "removed_keys", "added_keys", "ignore_body"))
+        if intended and not item.get("reason"):
+            problem = problem or "mudança intencional exige 'reason'"
         label = "FALHA" if problem else ("MUDANÇA" if intended else "OK")
         failures += bool(problem)
         print(f"{label:8} {after['status']} {item['method']} {item['path']}  ({item['name']})")

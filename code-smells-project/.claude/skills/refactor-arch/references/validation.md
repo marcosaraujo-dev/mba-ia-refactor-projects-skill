@@ -28,9 +28,14 @@ Em um diretório **temporário**, crie `manifest.json` a partir do inventário d
 Cubra **toda rota** com pelo menos um caso de sucesso e, quando fizer sentido, um de erro (404, 400, 401).
 A ordem importa: crie antes de atualizar e apagar; operações destrutivas por último.
 
-- `expect_status` + `reason`: mudança intencional. O status é exigido e o corpo não é comparado.
-- `ignore_body: true` + `reason`: status comparado, formato não (mudança de campos declarada).
-- `removed_keys: ["senha"]`: campos removidos de propósito; o restante do formato é comparado.
+A comparação exige **mesmo status e mesmo corpo**, incluindo textos de mensagens. Datas e horas são ignoradas
+automaticamente. Para o resto, declare no item (os quatro primeiros exigem `reason`):
+
+- `expect_status`: mudança intencional; o status é exigido e o corpo não é comparado.
+- `removed_keys`: campos removidos de propósito; falha se ainda aparecerem.
+- `added_keys`: campos novos permitidos.
+- `ignore_body`: só o status é comparado. Use como último recurso.
+- `volatile_keys` (no item ou na raiz do manifesto): valor muda a cada execução (token, id aleatório); compara só o tipo.
 
 ## 3. Linha de base (código original, antes de editar)
 
@@ -50,14 +55,14 @@ python "${CLAUDE_SKILL_DIR}/scripts/smoke_test.py" compare --manifest <tmp>/mani
   [--env ADMIN_TOKEN=valor-de-teste]
 ```
 
-Compara status e formato do corpo (chaves e tipos), ignorando valores. Saída diferente de zero indica
-divergência: corrija o código; só mude o manifesto se a mudança estiver declarada no relatório.
+Saída diferente de zero indica divergência: **corrija o código**. Só altere o manifesto se a mudança estiver
+declarada em `Contract Changes`; uma mensagem diferente para a mesma entrada rejeitada é regressão.
 
 ## 5. Verificações adicionais
 
 - Log de boot sem traceback nem aviso de deprecation introduzido por você.
 - Os ataques apontados no relatório deixam de funcionar (acrescente requisições que tentem reproduzi-los).
-- Valores corretos nos cálculos e relatórios: o script compara formato, então confira ao menos os totais.
+- Cálculos e relatórios com dados criados no próprio manifesto, para que os totais sejam comparados.
 - Novo `scan_signals.py`: cada sinal restante é corrigido ou justificado.
 - Nenhum arquivo temporário, banco ou dependência deixado no projeto.
 

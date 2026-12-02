@@ -8,6 +8,9 @@ Define o que a refatoração pode mudar no comportamento observável. A Fase 2 u
 Preserve caminhos, métodos, status, nomes de campos e textos de mensagens. **Nenhuma rota original é removida
 nem renomeada**, mesmo as perigosas: elas são protegidas.
 
+Entrada que o original já rejeitava continua rejeitada com **o mesmo status e a mesma mensagem**, na mesma
+ordem de checagem. Mensagem nova só para rejeição que antes não existia.
+
 ## Exceções permitidas, sempre declaradas
 
 1. Remover da resposta senha, hash, segredo e configuração interna.
