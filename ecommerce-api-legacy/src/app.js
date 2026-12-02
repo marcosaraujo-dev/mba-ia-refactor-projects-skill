@@ -1,14 +1,20 @@
-const express = require('express');
-const AppManager = require('./AppManager');
-const { config } = require('./utils');
+const { loadConfig } = require('./config');
+const { createDatabase } = require('./database/connection');
+const { initializeDatabase } = require('./database/schema');
+const { createApp } = require('./createApp');
+const logger = require('./utils/logger');
 
-const app = express();
-app.use(express.json());
+async function start() {
+    const config = loadConfig();
+    const db = createDatabase(config.databaseFile);
+    await initializeDatabase(db);
 
-const manager = new AppManager();
-manager.initDb();
-manager.setupRoutes(app);
+    createApp({ config, db, logger }).listen(config.port, () => {
+        logger.info(`LMS API rodando na porta ${config.port}`);
+    });
+}
 
-app.listen(config.port, () => {
-    console.log(`Frankenstein LMS rodando na porta ${config.port}...`);
+start().catch((error) => {
+    logger.error('Falha ao iniciar a aplicação', error);
+    process.exit(1);
 });
