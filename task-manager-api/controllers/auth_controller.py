@@ -1,13 +1,12 @@
-from flask import current_app, jsonify, request
+from flask import jsonify
 
-from services import auth_service
+from controllers._request import json_body
 
 
-def login():
-    user = auth_service.authenticate(request.get_json())
-    token_service = current_app.extensions['token_service']
-    return jsonify({
-        'message': 'Login realizado com sucesso',
-        'user': user.to_dict(),
-        'token': token_service.issue(user.id),
-    }), 200
+class AuthController:
+    def __init__(self, auth_service):
+        self.auth = auth_service
+
+    def login(self):
+        data = json_body()
+        return jsonify(self.auth.login(data.get('email'), data.get('password'))), 200

@@ -1,57 +1,53 @@
-const { PAYMENT_STATUS, MESSAGES } = require('../config/constants');
-const { ValidationError, NotFoundError, withDatabaseMessage } = require('../utils/errors');
-const { hashPassword, randomPassword } = require('../utils/password');
-const { assertCheckoutTypes, assertNewPassword, isCourseIdCandidate } = require('../validators/checkoutValidator');
+const { PAYMENT_STATUS, MESSAGES } = require('../utils/constants');
+const { AppError, badRequest, unauthorized, notFound } = require('../utils/errors');
+const { hashPassword, verifyPassword } = require('./passwordService');
 
-function createCheckoutService({ db, models, paymentService, logger }) {
-    const { users, courses, enrollments, payments, auditLogs } = models;
-
-    async function findCourse(courseId) {
-        const course = isCourseIdCandidate(courseId)
-            ? await withDatabaseMessage(MESSAGES.DATABASE_ERROR, () => courses.findActiveById(courseId))
-            : undefined;
-        if (!course) throw new NotFoundError(MESSAGES.COURSE_NOT_FOUND);
-        return course;
+class CheckoutService {
+    constructor({ db, userModel, courseModel, enrollmentModel, paymentModel, auditLogModel, paymentGateway, logger }) {
+        this.db = db;
+        this.userModel = userModel;
+        this.courseModel = courseModel;
+        this.enrollmentModel = enrollmentModel;
+        this.paymentModel = paymentModel;
+        this.auditLogModel = auditLogModel;
+        this.paymentGateway = paymentGateway;
+        this.logger = logger;
     }
 
-    // Conta existente é reutilizada sem verificar a senha (pendência AP-09).
-    async function findOrCreateUser({ name, email, password }, connection) {
-        const existing = await withDatabaseMessage(MESSAGES.DATABASE_ERROR,
-            () => users.findByEmail(email, connection));
-        if (existing) return existing.id;
+    // Toda a operação roda em uma única transação: recusa ou falha desfaz tudo.
+    checkout(input) {
+        return this.db.transaction(async (tx) => {
+            const course = await this.courseModel.findActiveById(input.courseId, tx);
+            if (!course) throw notFound(MESSAGES.COURSE_NOT_FOUND);
 
-        assertNewPassword(password);
-        const passwordHash = await hashPassword(password || randomPassword());
-        return withDatabaseMessage(MESSAGES.USER_CREATION_ERROR,
-            () => users.create({ name, email, passwordHash }, connection));
-    }
+            const userId = await this.resolveUser(input, tx);
 
-    async function enroll(command, course, status, connection) {
-        const userId = await findOrCreateUser(command, connection);
-        const enrollmentId = await withDatabaseMessage(MESSAGES.ENROLLMENT_ERROR,
-            () => enrollments.create({ userId, courseId: course.id }, connection));
-        await withDatabaseMessage(MESSAGES.PAYMENT_ERROR,
-            () => payments.create({ enrollmentId, amount: course.price, status }, connection));
-        await withDatabaseMessage(MESSAGES.DATABASE_ERROR,
-            () => auditLogs.create(`Checkout curso ${course.id} por ${userId}`, connection));
-        return { userId, enrollmentId };
-    }
+            const status = await this.paymentGateway.authorize(input.card);
+            if (status !== PAYMENT_STATUS.PAID) throw new AppError(400, MESSAGES.PAYMENT_DENIED);
 
-    return {
-        async checkout(command) {
-            const course = await findCourse(command.courseId);
-            assertCheckoutTypes(command);
+            const enrollmentId = await this.enrollmentModel.create({ userId, courseId: input.courseId }, tx);
+            await this.paymentModel.create({ enrollmentId, amount: course.price, status }, tx);
+            await this.auditLogModel.record(`Checkout curso ${input.courseId} por ${userId}`, tx);
 
-            // O pagamento é decidido antes de qualquer escrita.
-            const status = paymentService.authorize(command.cardNumber);
-            if (status === PAYMENT_STATUS.DENIED) throw new ValidationError(MESSAGES.PAYMENT_DENIED);
-
-            const { userId, enrollmentId } = await db.transaction(
-                (connection) => enroll(command, course, status, connection));
-            logger.info(`Checkout concluído: curso ${course.id}, usuário ${userId}, matrícula ${enrollmentId}`);
+            this.logger.info('Checkout concluído', { userId, courseId: input.courseId, enrollmentId });
             return { enrollmentId };
-        },
-    };
+        });
+    }
+
+    // Conta existente exige senha válida; conta nova exige senha informada.
+    async resolveUser({ name, email, password }, tx) {
+        const user = await this.userModel.findByEmail(email, tx);
+
+        if (user) {
+            const valid = password !== null && await verifyPassword(password, user.pass);
+            if (!valid) throw unauthorized();
+            return user.id;
+        }
+
+        if (password === null) throw badRequest();
+        const passwordHash = await hashPassword(password);
+        return this.userModel.create({ name, email, passwordHash }, tx);
+    }
 }
 
-module.exports = { createCheckoutService };
+module.exports = CheckoutService;

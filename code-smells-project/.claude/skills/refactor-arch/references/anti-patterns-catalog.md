@@ -74,6 +74,10 @@ Ajuste um nível quando o contexto justificar (ex.: injection em script local se
 - Token previsível ou não verificado; login que não produz credencial usada depois.
 - Campo de privilégio (`role`, `tipo`, `is_admin`) aceito do cliente.
 - Ação sobre recurso de outro usuário sem checagem.
+- Rotas de dados (produtos, usuários, pedidos, relatórios...) sem nenhuma guarda de autenticação, mesmo havendo login.
+- Fluxo que reaproveita conta existente identificada só por e-mail ou id, sem verificar a senha.
+- **Fechamento:** HIGH é corrigido na Fase 3, não adiado; a mudança de contrato vem de
+  [contract-policy.md](contract-policy.md) (itens 7 a 9).
 
 ### AP-10 N+1 — MEDIUM
 - Consulta dentro de `for`, `forEach`, `map` ou callback por item.

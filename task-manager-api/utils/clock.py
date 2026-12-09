@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
 
-def utcnow():
-    """UTC atual sem fuso, no mesmo formato das datas já persistidas."""
+def utc_now():
+    """Data/hora UTC sem fuso (formato já persistido no banco)."""
     return datetime.now(timezone.utc).replace(tzinfo=None)

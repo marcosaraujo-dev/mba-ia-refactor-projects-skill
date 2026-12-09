@@ -1,37 +1,50 @@
-"""Composition root: configuração, banco, dependências, rotas e tratamento de erro."""
+"""Composition root: cria configuração, banco, serviços, controllers e rotas."""
 import logging
-import os
+from types import SimpleNamespace
 
-from dotenv import load_dotenv
 from flask import Flask
 from flask_cors import CORS
 
 from config import Settings
+from controllers.auth_controller import AuthController
+from controllers.category_controller import CategoryController
+from controllers.report_controller import ReportController
+from controllers.system_controller import SystemController
+from controllers.task_controller import TaskController
+from controllers.user_controller import UserController
 from database import db
-from middlewares.error_handler import register_error_handlers
-from routes.category_routes import category_bp
-from routes.report_routes import report_bp
-from routes.system_routes import system_bp
-from routes.task_routes import task_bp
-from routes.user_routes import user_bp
-from services.token_service import TokenService
+from middlewares.error_handlers import register_error_handlers
+from routes import register_routes
+from services.auth_service import AuthService
+from services.category_service import CategoryService
+from services.report_service import ReportService
+from services.task_service import TaskService
+from services.user_service import UserService
 
-BLUEPRINTS = (system_bp, task_bp, user_bp, report_bp, category_bp)
+
+def build_controllers(app):
+    return SimpleNamespace(
+        system=SystemController(),
+        auth=AuthController(AuthService(app.config)),
+        tasks=TaskController(TaskService()),
+        users=UserController(UserService()),
+        reports=ReportController(ReportService()),
+        categories=CategoryController(CategoryService()),
+    )
 
 
 def create_app(settings=None):
     settings = settings or Settings()
-    app = Flask(__name__)
-    app.config['SQLALCHEMY_DATABASE_URI'] = settings.database_url
-    app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-    app.config['SECRET_KEY'] = settings.secret_key
-    app.extensions['settings'] = settings
-    app.extensions['token_service'] = TokenService(settings.secret_key, settings.token_max_age)
+    logging.basicConfig(level=settings.log_level,
+                        format='%(asctime)s %(levelname)s %(name)s: %(message)s')
 
-    CORS(app, origins=settings.cors_origins)
+    app = Flask(__name__)
+    app.config.update(settings.flask_config())
+    app.extensions['settings'] = settings
+
+    CORS(app, origins=settings.cors_origin_list())
     db.init_app(app)
-    for blueprint in BLUEPRINTS:
-        app.register_blueprint(blueprint)
+    register_routes(app, build_controllers(app))
     register_error_handlers(app)
 
     with app.app_context():
@@ -39,10 +52,8 @@ def create_app(settings=None):
     return app
 
 
-load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'))
-logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
 app = create_app()
 
 if __name__ == '__main__':
-    server = app.extensions['settings']
-    app.run(debug=server.debug, host=server.host, port=server.port)
+    settings = app.extensions['settings']
+    app.run(debug=settings.debug, host=settings.host, port=settings.port)

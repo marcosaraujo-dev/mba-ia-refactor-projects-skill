@@ -1,42 +1,40 @@
 # task-manager-api
 
-API de Task Manager em Python/Flask, organizada em camadas MVC.
+API de Task Manager em Python/Flask (MVC em camadas: `routes` → `controllers` → `services` → `models`).
 
 ## Como rodar
 
 ```bash
 pip install -r requirements.txt
-python seed.py
+cp .env.example .env      # opcional; ajuste as variáveis
+python seed.py            # popula tasks.db com usuários, categorias e tasks de exemplo
 python app.py
 ```
 
-A aplicação sobe em `http://localhost:5000`. O `seed.py` popula o banco SQLite (`tasks.db`) com usuários, categorias e tasks de exemplo — **rode-o antes do primeiro boot**, caso contrário os endpoints vão retornar listas vazias. As senhas do seed são apenas para desenvolvimento.
+A aplicação sobe em `http://127.0.0.1:5000` (debug desligado por padrão). Rode o `seed.py` antes do primeiro boot,
+caso contrário não haverá usuário para fazer login.
 
-## Configuração
+## Configuração (variáveis de ambiente)
 
-Variáveis de ambiente, ou um arquivo `.env` (modelo em `.env.example`). Todas são opcionais em desenvolvimento.
+Ver `.env.example`. Principais: `SECRET_KEY` (assina os tokens; sem ela, usa chave efêmera fora de produção e
+**falha em produção** com `APP_ENV=production`), `ADMIN_TOKEN`, `TOKEN_TTL`, `DATABASE_URL`, `FLASK_DEBUG`, `HOST`,
+`PORT`, `CORS_ORIGINS`, `SMTP_*`.
 
-| Variável | Padrão | Uso |
-|---|---|---|
-| `APP_ENV` | — | `production` torna `SECRET_KEY` obrigatória |
-| `SECRET_KEY` | aleatória a cada boot | assina o token de login |
-| `DATABASE_URL` | `sqlite:///tasks.db` | banco |
-| `FLASK_DEBUG` | desligado | debugger; não use em rede |
-| `HOST` / `PORT` | `127.0.0.1` / `5000` | bind de `python app.py` |
-| `CORS_ORIGINS` | `*` | origens permitidas |
-| `ADMIN_TOKEN` | vazio (nega) | header `X-Admin-Token` para atribuir `admin` ou `manager` |
-| `TOKEN_MAX_AGE` | `3600` | validade do token, em segundos |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | — | `NotificationService` |
+## Autenticação
+
+1. `POST /login` com `{"email", "password"}` devolve `token` (assinado, com expiração).
+2. Envie `Authorization: Bearer <token>` nas demais rotas. Públicas: `GET /`, `GET /health`, `POST /login`, `POST /users`.
+3. Usuário comum acessa apenas os próprios recursos (usuário, tasks, relatório). Listagens gerais, `/tasks/search`,
+   `/tasks/stats`, `/reports/summary` e escrita de categorias exigem papel `admin` ou o header `X-Admin-Token`
+   (valor de `ADMIN_TOKEN`). Criar usuário com papel `admin`/`manager` exige `X-Admin-Token`.
+
+Senhas antigas (MD5) continuam válidas e são regravadas com hash forte no primeiro login.
 
 ## Estrutura
 
 ```
-app.py          composition root (create_app)
-config/         configuração do ambiente
-routes/         método e caminho → controller
-controllers/    entrada HTTP e resposta
-services/       regras de negócio e transações
-models/         entidades, consultas e serialização
-middlewares/    erro central e token administrativo
-utils/          constantes, validação, exceções
+app.py          composition root (create_app)      config.py   configuração por ambiente
+routes/         método + caminho + guarda          controllers/ entrada/saída HTTP
+services/       regra de negócio e transações      models/      entidades, consultas e serialização
+middlewares/    autenticação e erro central        utils/       constantes, validadores, relógio
 ```

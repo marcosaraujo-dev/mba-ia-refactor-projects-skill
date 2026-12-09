@@ -1,11 +1,12 @@
 from flask import Blueprint
 
-from controllers import category_controller
+from middlewares.auth import login_required, privileged_required
 
-category_bp = Blueprint('categories', __name__)
 
-category_bp.add_url_rule('/categories', view_func=category_controller.list_categories, methods=['GET'])
-category_bp.add_url_rule('/categories', view_func=category_controller.create_category, methods=['POST'])
-category_bp.add_url_rule('/categories/<int:cat_id>', view_func=category_controller.update_category, methods=['PUT'])
-category_bp.add_url_rule('/categories/<int:cat_id>', view_func=category_controller.delete_category,
-                         methods=['DELETE'])
+def create_category_blueprint(controller):
+    bp = Blueprint('categories', __name__)
+    bp.add_url_rule('/categories', 'list', login_required(controller.list), methods=['GET'])
+    bp.add_url_rule('/categories', 'create', privileged_required(controller.create), methods=['POST'])
+    bp.add_url_rule('/categories/<int:cat_id>', 'update', privileged_required(controller.update), methods=['PUT'])
+    bp.add_url_rule('/categories/<int:cat_id>', 'delete', privileged_required(controller.delete), methods=['DELETE'])
+    return bp

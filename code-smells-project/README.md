@@ -1,6 +1,6 @@
 # code-smells-project
 
-API de E-commerce em Python/Flask usada como entrada do desafio `refactor-arch`.
+API de E-commerce em Python/Flask, refatorada para camadas MVC (relatório: `../reports/audit-project-1.md`).
 
 ## Como rodar
 
@@ -9,38 +9,35 @@ pip install -r requirements.txt
 python app.py
 ```
 
-A aplicação sobe em `http://127.0.0.1:5000`. O banco SQLite (`loja.db`) é criado automaticamente no primeiro boot, já com produtos e usuários de exemplo. Senhas são gravadas com hash; um `loja.db` antigo, com senhas em texto puro, é convertido no boot.
+A aplicação sobe em `http://127.0.0.1:5000` (`HOST` e `PORT` configuráveis). O banco SQLite (`loja.db`) é criado
+no primeiro boot, com produtos e usuários de exemplo. Variáveis de ambiente: ver `.env.example`.
 
-## Configuração
-
-Variáveis de ambiente (veja `.env.example`, que não é carregado automaticamente):
-
-| Variável | Padrão | Uso |
-|---|---|---|
-| `APP_ENV` | `producao` (apenas informativo) | Declarada como `production`/`producao`, exige `SECRET_KEY` e gera senhas de seed aleatórias |
-| `SECRET_KEY` | aleatória | Chave do Flask |
-| `DEBUG` | `false` | Modo debug |
-| `HOST` / `PORT` | `127.0.0.1` / `5000` | Endereço do servidor; use `HOST=0.0.0.0` para expor na rede |
-| `DATABASE_PATH` | `loja.db` | Arquivo do banco |
-| `ADMIN_TOKEN` | vazio | Habilita `/admin/*`, enviado no header `X-Admin-Token` |
-| `CORS_ORIGINS` | qualquer origem | Lista separada por vírgula |
-| `SEED_ADMIN_PASSWORD`, `SEED_JOAO_PASSWORD`, `SEED_MARIA_PASSWORD` | senhas de demonstração | Usadas ao popular um banco vazio |
-
-`POST /admin/query` aceita apenas uma consulta de leitura.
+Contas de exemplo: `admin@loja.com` / `admin123` (admin) e `joao@email.com` / `123456` (cliente).
 
 ## Estrutura
 
 ```
-app.py              ponto de entrada
-src/factory.py      composition root
-src/routes/         método e caminho -> controller
-src/controllers/    entrada e resposta HTTP
-src/validators/     validação de entrada
-src/services/       regras de negócio e transações
-src/models/         acesso a dados
-src/database/       conexão, schema e seed
-src/middlewares/    token administrativo
-src/config.py       variáveis de ambiente
-src/constants.py    valores de domínio
-src/errors.py       exceções e handler central
+app.py          composition root (create_app)
+config.py       configuração por variáveis de ambiente
+constants.py    categorias, status, limites, faixas de desconto
+database.py     conexão por requisição, schema, seed
+routes/         tabela de rotas com a guarda de acesso de cada uma
+controllers/    handlers finos (HTTP → service)
+validators/     validação de entrada
+services/       regras de negócio e transações
+models/         SQL parametrizado
+middlewares/    autenticação/autorização e tratamento de erro central
 ```
+
+## Autenticação
+
+- `POST /login` devolve `token` (válido por `TOKEN_TTL_SECONDS`); envie `Authorization: Bearer <token>`.
+- Públicas: `/`, `/health`, `POST /login`, `POST /usuarios`.
+- Rotas de catálogo (escrita), `GET /usuarios`, `GET /pedidos`, `PUT /pedidos/<id>/status` e relatórios exigem usuário `admin`.
+- Recursos de um usuário (`/usuarios/<id>`, `/pedidos/usuario/<id>`, `POST /pedidos`) só pelo dono ou admin.
+- `X-Admin-Token` (valor de `ADMIN_TOKEN`) também vale como credencial administrativa.
+- `/admin/reset-db` e `/admin/query` (somente SELECT) exigem `X-Admin-Token`; sem `ADMIN_TOKEN` definido, respondem 403.
+
+## Pendências fora do código
+
+- O valor antigo de `SECRET_KEY` esteve versionado no código: rotacione-o em qualquer ambiente que o tenha usado.

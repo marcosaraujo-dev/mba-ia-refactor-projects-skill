@@ -1,13 +1,15 @@
 from flask import Blueprint
 
-from controllers import task_controller
+from middlewares.auth import login_required, privileged_required
 
-task_bp = Blueprint('tasks', __name__)
 
-task_bp.add_url_rule('/tasks', view_func=task_controller.list_tasks, methods=['GET'])
-task_bp.add_url_rule('/tasks/<int:task_id>', view_func=task_controller.get_task, methods=['GET'])
-task_bp.add_url_rule('/tasks', view_func=task_controller.create_task, methods=['POST'])
-task_bp.add_url_rule('/tasks/<int:task_id>', view_func=task_controller.update_task, methods=['PUT'])
-task_bp.add_url_rule('/tasks/<int:task_id>', view_func=task_controller.delete_task, methods=['DELETE'])
-task_bp.add_url_rule('/tasks/search', view_func=task_controller.search_tasks, methods=['GET'])
-task_bp.add_url_rule('/tasks/stats', view_func=task_controller.task_stats, methods=['GET'])
+def create_task_blueprint(controller):
+    bp = Blueprint('tasks', __name__)
+    bp.add_url_rule('/tasks', 'list', privileged_required(controller.list), methods=['GET'])
+    bp.add_url_rule('/tasks/<int:task_id>', 'get', login_required(controller.get), methods=['GET'])
+    bp.add_url_rule('/tasks', 'create', login_required(controller.create), methods=['POST'])
+    bp.add_url_rule('/tasks/<int:task_id>', 'update', login_required(controller.update), methods=['PUT'])
+    bp.add_url_rule('/tasks/<int:task_id>', 'delete', login_required(controller.delete), methods=['DELETE'])
+    bp.add_url_rule('/tasks/search', 'search', privileged_required(controller.search), methods=['GET'])
+    bp.add_url_rule('/tasks/stats', 'stats', privileged_required(controller.stats), methods=['GET'])
+    return bp

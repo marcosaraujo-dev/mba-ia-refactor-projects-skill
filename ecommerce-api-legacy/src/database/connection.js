@@ -1,61 +1,74 @@
 const sqlite3 = require('sqlite3');
 
-function promisified(db) {
-    const call = (method, sql, params) => new Promise((resolve, reject) => {
-        db[method](sql, params, (error, result) => (error ? reject(error) : resolve(result)));
-    });
+const IN_MEMORY = ':memory:';
 
-    return {
-        run: (sql, params = []) => new Promise((resolve, reject) => {
-            // `function` é necessário para ler this.lastID e this.changes.
-            db.run(sql, params, function onRun(error) {
-                if (error) return reject(error);
-                resolve({ lastID: this.lastID, changes: this.changes });
-            });
-        }),
-        get: (sql, params = []) => call('get', sql, params),
-        all: (sql, params = []) => call('all', sql, params),
-        exec: (sql) => new Promise((resolve, reject) => {
-            db.exec(sql, (error) => (error ? reject(error) : resolve()));
-        }),
-    };
-}
+// Wrapper com Promises sobre uma única conexão SQLite.
+// Todas as chamadas passam por uma fila; dentro de `transaction` o callback
+// recebe um executor direto, então nenhuma outra requisição interfere na transação.
+class Database {
+    constructor(filename = IN_MEMORY) {
+        this.raw = new sqlite3.Database(filename);
+        this.queue = Promise.resolve();
+    }
 
-// A conexão é única: toda operação passa por uma fila, para que nada se misture a uma transação em curso.
-function createDatabase(filename) {
-    const db = new sqlite3.Database(filename);
-    const direct = promisified(db);
-    let queue = Promise.resolve();
+    static executorFor(raw) {
+        return {
+            run: (sql, params = []) => new Promise((resolve, reject) => {
+                raw.run(sql, params, function onDone(err) {
+                    if (err) reject(err);
+                    else resolve({ lastID: this.lastID, changes: this.changes });
+                });
+            }),
+            get: (sql, params = []) => new Promise((resolve, reject) => {
+                raw.get(sql, params, (err, row) => (err ? reject(err) : resolve(row)));
+            }),
+            all: (sql, params = []) => new Promise((resolve, reject) => {
+                raw.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows)));
+            }),
+            exec: (sql) => new Promise((resolve, reject) => {
+                raw.exec(sql, (err) => (err ? reject(err) : resolve()));
+            })
+        };
+    }
 
-    const enqueue = (task) => {
-        const result = queue.then(task);
-        queue = result.catch(() => {});
+    enqueue(task) {
+        const result = this.queue.then(task);
+        this.queue = result.catch(() => undefined);
         return result;
-    };
+    }
 
-    const runInTransaction = async (work) => {
-        await direct.exec('BEGIN IMMEDIATE');
-        try {
-            const result = await work(direct);
-            await direct.exec('COMMIT');
-            return result;
-        } catch (error) {
-            await direct.exec('ROLLBACK');
-            throw error;
-        }
-    };
+    run(sql, params) { return this.enqueue(() => this.direct.run(sql, params)); }
 
-    return {
-        run: (sql, params) => enqueue(() => direct.run(sql, params)),
-        get: (sql, params) => enqueue(() => direct.get(sql, params)),
-        all: (sql, params) => enqueue(() => direct.all(sql, params)),
-        exec: (sql) => enqueue(() => direct.exec(sql)),
-        // `work` recebe a conexão da transação e deve usá-la em todas as consultas.
-        transaction: (work) => enqueue(() => runInTransaction(work)),
-        close: () => enqueue(() => new Promise((resolve, reject) => {
-            db.close((error) => (error ? reject(error) : resolve()));
-        })),
-    };
+    get(sql, params) { return this.enqueue(() => this.direct.get(sql, params)); }
+
+    all(sql, params) { return this.enqueue(() => this.direct.all(sql, params)); }
+
+    exec(sql) { return this.enqueue(() => this.direct.exec(sql)); }
+
+    get direct() {
+        if (!this.executor) this.executor = Database.executorFor(this.raw);
+        return this.executor;
+    }
+
+    transaction(work) {
+        return this.enqueue(async () => {
+            await this.direct.exec('BEGIN');
+            try {
+                const result = await work(this.direct);
+                await this.direct.exec('COMMIT');
+                return result;
+            } catch (error) {
+                await this.direct.exec('ROLLBACK');
+                throw error;
+            }
+        });
+    }
+
+    close() {
+        return new Promise((resolve, reject) => {
+            this.raw.close((err) => (err ? reject(err) : resolve()));
+        });
+    }
 }
 
-module.exports = { createDatabase };
+module.exports = Database;

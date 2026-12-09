@@ -25,6 +25,19 @@ Em um diretório **temporário**, crie `manifest.json` a partir do inventário d
 }
 ```
 
+Rotas protegidas por login (`contract-policy.md`, itens 7 a 9): faça o login primeiro, com `capture` guarde o
+token e envie `"Authorization": "Bearer ${TOKEN}"` nas demais requisições — o resultado precisa ser idêntico à
+linha de base. Para cada grupo protegido acrescente casos sem token (`expect_status` 401) e de outro usuário (403):
+
+```json
+{"name": "login", "method": "POST", "path": "/login", "body": {"email": "a@b.c", "senha": "x"},
+ "capture": {"TOKEN": "token"}, "volatile_keys": ["token"]},
+{"name": "listar", "method": "GET", "path": "/itens", "headers": {"Authorization": "Bearer ${TOKEN}"}},
+{"name": "listar sem token", "method": "GET", "path": "/itens", "expect_status": 401, "reason": "AP-09"}
+```
+
+`capture` lê campos do corpo JSON da resposta (caminho com pontos) para variáveis usadas em `headers`.
+
 Cubra **toda rota** com pelo menos um caso de sucesso e, quando fizer sentido, um de erro (404, 400, 401).
 A ordem importa: crie antes de atualizar e apagar; operações destrutivas por último.
 

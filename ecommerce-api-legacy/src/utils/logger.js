@@ -1,11 +1,15 @@
-// Logger mínimo com nível e data. Nunca registre senha, token, chave ou número de cartão.
-const write = (stream, level, message) => stream.write(`${new Date().toISOString()} ${level} ${message}\n`);
+// Logger mínimo com níveis. Nunca passe senha, token ou dados de cartão.
+function write(level, message, meta) {
+    const line = `${new Date().toISOString()} [${level}] ${message}`;
+    const out = level === 'ERROR' ? console.error : console.log;
+    if (meta === undefined) out(line);
+    else out(line, meta);
+}
 
-module.exports = {
-    info: (message) => write(process.stdout, 'INFO', message),
-    error: (message, error) => {
-        const detail = error ? `\n${error.stack || error}` : '';
-        const cause = error && error.cause ? `\nCausa: ${error.cause.stack || error.cause}` : '';
-        write(process.stderr, 'ERROR', `${message}${detail}${cause}`);
-    },
+const logger = {
+    info: (message, meta) => write('INFO', message, meta),
+    warn: (message, meta) => write('WARN', message, meta),
+    error: (message, meta) => write('ERROR', message, meta)
 };
+
+module.exports = logger;

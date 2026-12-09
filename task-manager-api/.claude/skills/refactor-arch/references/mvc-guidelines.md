@@ -55,5 +55,7 @@ Mantenha pastas e nomes válidos. Acrescente o que falta (em geral `config`, `co
 
 ## Pronto quando
 
+- `controllers` existe como camada própria, um por recurso, mesmo em projeto que já tinha `routes` e `services`:
+  `routes` só mapeia método, caminho e guardas de acesso para o controller; não leia o corpo nem monte a resposta nelas.
 - Nenhum SQL/consulta ou regra em `routes`; nenhum objeto HTTP em `models` e `services`.
 - Nenhum segredo no código. Handler de erro único. Entry point curto e identificável.

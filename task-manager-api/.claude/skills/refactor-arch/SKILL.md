@@ -66,7 +66,8 @@ Routes:        <n> endpoints
 3. Percorra o catálogo inteiro por leitura: God Class, regra de negócio fora do lugar, transação,
    autorização e duplicação não aparecem em busca textual.
 4. Verifique APIs e dependências deprecated para as versões detectadas. Se não houver nenhuma, diga isso.
-5. Escreva `Contract Changes` seguindo `contract-policy.md`; nenhuma rota original é removida.
+5. Escreva `Contract Changes` seguindo `contract-policy.md`; nenhuma rota original é removida. Todo finding
+   CRITICAL/HIGH tem correção completa planejada: se ela muda o contrato, declare a mudança, não adie o finding.
 6. Escreva o relatório conforme o template em um arquivo **temporário** (fora do projeto) e valide:
    `python "${CLAUDE_SKILL_DIR}/scripts/validate_report.py" <relatorio.md> --root .`
    Corrija até passar.
@@ -93,6 +94,7 @@ Resposta diferente de `y`/`yes`/`s`/`sim`: encerre sem alterar o projeto.
 3. Desenhe a estrutura alvo. Em projeto que já tem camadas, **evolua o que existe**: mova e divida, não recrie.
 4. Aplique as transformações por severidade (CRITICAL → LOW), mantendo rotas, métodos, status e formato
    das respostas. As únicas mudanças de contrato permitidas são as declaradas no relatório.
+   **Todo CRITICAL e HIGH termina `resolvido`**: não o adie por "quebrar clientes" (`contract-policy.md`).
 5. Atualize manifesto, exemplo de variáveis de ambiente (sem segredos reais) e instruções de execução.
 6. **Valide** (`validation.md`): boot, comparação com a linha de base e nova execução de `scan_signals.py`.
    Falhou: corrija e repita. Não termine com diferença não explicada.
@@ -106,7 +108,7 @@ PHASE 3: REFACTORING COMPLETE
 <árvore>
 
 ## Findings Resolution
-<ID — resolvido | parcial | pendente, com motivo>
+<ID — resolvido | parcial | pendente, com motivo; CRITICAL/HIGH só pendente por ação externa ao código>
 
 ## Contract Changes
 <mudanças intencionais, ou "none">

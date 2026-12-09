@@ -1,13 +1,15 @@
 from flask import Blueprint
 
-from controllers import auth_controller, user_controller
+from middlewares.auth import login_required, privileged_required
 
-user_bp = Blueprint('users', __name__)
 
-user_bp.add_url_rule('/users', view_func=user_controller.list_users, methods=['GET'])
-user_bp.add_url_rule('/users/<int:user_id>', view_func=user_controller.get_user, methods=['GET'])
-user_bp.add_url_rule('/users', view_func=user_controller.create_user, methods=['POST'])
-user_bp.add_url_rule('/users/<int:user_id>', view_func=user_controller.update_user, methods=['PUT'])
-user_bp.add_url_rule('/users/<int:user_id>', view_func=user_controller.delete_user, methods=['DELETE'])
-user_bp.add_url_rule('/users/<int:user_id>/tasks', view_func=user_controller.get_user_tasks, methods=['GET'])
-user_bp.add_url_rule('/login', view_func=auth_controller.login, methods=['POST'])
+def create_user_blueprint(controller):
+    bp = Blueprint('users', __name__)
+    bp.add_url_rule('/users', 'list', privileged_required(controller.list), methods=['GET'])
+    bp.add_url_rule('/users/<int:user_id>', 'get', login_required(controller.get), methods=['GET'])
+    # cadastro de conta: público; papel privilegiado exige X-Admin-Token (conferido no controller)
+    bp.add_url_rule('/users', 'create', controller.create, methods=['POST'])
+    bp.add_url_rule('/users/<int:user_id>', 'update', login_required(controller.update), methods=['PUT'])
+    bp.add_url_rule('/users/<int:user_id>', 'delete', login_required(controller.delete), methods=['DELETE'])
+    bp.add_url_rule('/users/<int:user_id>/tasks', 'tasks', login_required(controller.tasks), methods=['GET'])
+    return bp

@@ -1,12 +1,13 @@
-const { MESSAGES } = require('../config/constants');
+const { validateUserId } = require('../utils/validators');
+const { MESSAGES } = require('../utils/constants');
 
 function createUserController({ userService }) {
     return {
         async remove(req, res) {
-            await userService.remove(req.params.id);
+            await userService.deleteUser(validateUserId(req.params.id));
             res.send(MESSAGES.USER_DELETED);
-        },
+        }
     };
 }
 
-module.exports = { createUserController };
+module.exports = createUserController;

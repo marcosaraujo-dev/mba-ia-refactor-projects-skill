@@ -1,25 +1,25 @@
-const { STATUS_CODES } = require('node:http');
-const { MESSAGES } = require('../config/constants');
 const { AppError } = require('../utils/errors');
+const { MESSAGES } = require('../utils/constants');
 
-function publicResponse(error) {
-    if (error instanceof AppError) return { status: error.status, message: error.message };
-    // Erros de leitura do corpo (express.json) trazem um status 4xx.
-    if (error.status >= 400 && error.status < 500) {
-        return { status: error.status, message: STATUS_CODES[error.status] };
-    }
-    const fromDatabase = String(error.code).startsWith('SQLITE');
-    return { status: 500, message: fromDatabase ? MESSAGES.DATABASE_ERROR : MESSAGES.INTERNAL_ERROR };
-}
+const BAD_REQUEST = 400;
+const INTERNAL_ERROR = 500;
 
-function createErrorHandler({ logger }) {
-    // O Express identifica um handler de erro pelos quatro parâmetros.
-    return (error, req, res, next) => {
-        if (res.headersSent) return next(error);
-        const { status, message } = publicResponse(error);
-        if (status >= 500) logger.error(`Falha em ${req.method} ${req.path}`, error);
-        res.status(status).send(message);
+// Handler central: erros da aplicação mantêm status/mensagem; o resto vira 500 genérico.
+function createErrorHandler(logger) {
+    // eslint-disable-next-line no-unused-vars
+    return (err, req, res, next) => {
+        if (err instanceof AppError) return res.status(err.status).send(err.message);
+
+        if (err.type === 'entity.parse.failed') {
+            return res.status(BAD_REQUEST).json({ error: MESSAGES.INVALID_JSON });
+        }
+        if (err.status >= BAD_REQUEST && err.status < INTERNAL_ERROR) {
+            return res.status(err.status).send(MESSAGES.BAD_REQUEST);
+        }
+
+        logger.error('Erro não tratado', { message: err.message, stack: err.stack });
+        return res.status(INTERNAL_ERROR).send(MESSAGES.INTERNAL_ERROR);
     };
 }
 
-module.exports = { createErrorHandler };
+module.exports = createErrorHandler;

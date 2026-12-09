@@ -1,11 +1,21 @@
-const { MESSAGES } = require('../config/constants');
-const { withDatabaseMessage } = require('../utils/errors');
+class UserService {
+    constructor({ db, userModel, enrollmentModel, paymentModel, logger }) {
+        this.db = db;
+        this.userModel = userModel;
+        this.enrollmentModel = enrollmentModel;
+        this.paymentModel = paymentModel;
+        this.logger = logger;
+    }
 
-function createUserService({ models }) {
-    return {
-        // Matrículas e pagamentos são mantidos: a política de exclusão está pendente (AP-08).
-        remove: (id) => withDatabaseMessage(MESSAGES.DATABASE_ERROR, () => models.users.deleteById(id)),
-    };
+    // Remove o usuário e seus dependentes na mesma transação (sem órfãos).
+    deleteUser(userId) {
+        return this.db.transaction(async (tx) => {
+            await this.paymentModel.deleteByUserId(userId, tx);
+            await this.enrollmentModel.deleteByUserId(userId, tx);
+            await this.userModel.deleteById(userId, tx);
+            this.logger.info('Usuário removido', { userId });
+        });
+    }
 }
 
-module.exports = { createUserService };
+module.exports = UserService;

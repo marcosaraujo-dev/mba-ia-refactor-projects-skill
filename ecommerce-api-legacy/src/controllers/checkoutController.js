@@ -1,13 +1,13 @@
-const { MESSAGES } = require('../config/constants');
-const { parseCheckoutRequest } = require('../validators/checkoutValidator');
+const { validateCheckoutBody } = require('../utils/validators');
 
 function createCheckoutController({ checkoutService }) {
     return {
-        async create(req, res) {
-            const { enrollmentId } = await checkoutService.checkout(parseCheckoutRequest(req.body));
-            res.status(200).json({ msg: MESSAGES.CHECKOUT_SUCCESS, enrollment_id: enrollmentId });
-        },
+        async checkout(req, res) {
+            const input = validateCheckoutBody(req.body);
+            const { enrollmentId } = await checkoutService.checkout(input);
+            res.status(200).json({ msg: 'Sucesso', enrollment_id: enrollmentId });
+        }
     };
 }
 
-module.exports = { createCheckoutController };
+module.exports = createCheckoutController;

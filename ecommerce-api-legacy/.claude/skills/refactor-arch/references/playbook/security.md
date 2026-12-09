@@ -108,16 +108,71 @@ const verify = (pwd, stored) => { const [salt, key] = stored.split(':');
 - Sem senha padrão: se a API a tornava opcional, gere uma aleatória e registre.
 - Log de pagamento: no máximo os 4 últimos dígitos; nunca a chave.
 
-## T05 Token assinado e privilégio (AP-09)
+## T05 Autenticação, autorização e privilégio (AP-09)
+
+Fecha o finding por inteiro: token assinado, guarda nas rotas, dono/papel e prova de senha (contract-policy, itens 7 a 9).
 
 ```python
-# antes
-"token": "fake-token-" + str(user.id)
-# depois (itsdangerous já vem com Flask)
-from itsdangerous import URLSafeTimedSerializer
-token = URLSafeTimedSerializer(settings.secret_key, salt="auth").dumps({"uid": user.id})
+# token assinado com expiração e papel (itsdangerous já vem com Flask)
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+def issue_token(settings, user):
+    return URLSafeTimedSerializer(settings.secret_key, salt="auth").dumps({"uid": user.id, "role": user.role})
+def read_token(settings, token):
+    try:
+        return URLSafeTimedSerializer(settings.secret_key, salt="auth").loads(token, max_age=settings.token_ttl)
+    except (BadSignature, SignatureExpired):
+        return None
+
+# guarda reutilizável (middlewares/auth.py)
+def login_required(view):
+    @functools.wraps(view)
+    def wrapper(*args, **kwargs):
+        header = request.headers.get("Authorization", "")
+        claims = read_token(settings, header[7:]) if header.startswith("Bearer ") else None
+        if not claims:
+            raise UnauthorizedError("Autenticação necessária")
+        g.claims = claims
+        return view(*args, **kwargs)
+    return wrapper
+
+def owner_or_privileged(user_id):          # chamado no controller, com o id do recurso
+    if g.claims["uid"] != user_id and g.claims["role"] not in PRIVILEGED_ROLES and not admin_token_ok():
+        raise ForbiddenError("Acesso negado")
 ```
 
-- Mantenha o mesmo campo na resposta.
+```js
+const crypto = require("crypto");          // sem dependência nova: HMAC-SHA256 do Node
+const sign = (payload, secret, ttl) => {
+  const body = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + ttl })).toString('base64url');
+  return `${body}.${crypto.createHmac('sha256', secret).update(body).digest('base64url')}`;
+};
+const verifyToken = (token, secret) => {
+  const [body, mac] = (token || '').split('.');
+  const good = body && mac && crypto.createHmac('sha256', secret).update(body).digest('base64url');
+  if (!good || good.length !== mac.length || !crypto.timingSafeEqual(Buffer.from(good), Buffer.from(mac))) return null;
+  const claims = JSON.parse(Buffer.from(body, 'base64url').toString());
+  return claims.exp > Date.now() ? claims : null;
+};
+const requireAuth = (secret) => (req, res, next) => {
+  const claims = verifyToken((req.get('Authorization') || '').replace(/^Bearer /, ''), secret);
+  if (!claims) return next(new UnauthorizedError('Autenticação necessária'));
+  req.claims = claims; next();
+};
+```
+
+Prova de senha em fluxo que só tinha e-mail (itens 9): compare o hash no código, sem `WHERE` com senha.
+
+```python
+user = users.find_by_email(email)
+if user and not (password and check_password_hash(user.password, password)):
+    raise UnauthorizedError("Credenciais inválidas")   # conta existente sem prova
+```
+
+Regras:
+
+- Mantenha o campo de token que o login já devolvia; o valor passa a ser assinado e com expiração (`TOKEN_TTL`, em config).
+- Aplique a guarda na **tabela de rotas** (uma linha por rota), não dentro de cada handler; deixe fora só login, cadastro, raiz e health.
+- Dono/papel é regra de autorização: fica no controller/service via helper, nunca duplicada por handler.
 - Papel privilegiado informado pelo cliente exige o token de administrador (T03).
-- Ofereça o middleware de verificação; impor em rotas comuns é mudança de contrato (ver guidelines).
+- Papel privilegiado vem do **token**, nunca de campo do corpo ou de header livre.
+- Se o projeto não tem login, aplique só a prova de senha e o `X-Admin-Token` já existentes; não crie fluxo de login novo.

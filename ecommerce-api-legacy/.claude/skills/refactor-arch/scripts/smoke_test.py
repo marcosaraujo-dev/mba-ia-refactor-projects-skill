@@ -78,6 +78,16 @@ def send(base_url, item):
         return {"status": status, "body": text[:500]}
 
 
+def capture_variables(item, result):
+    """Guarda campos do corpo JSON (caminho com pontos) em variáveis de ambiente usadas por `headers`."""
+    for name, path in item.get("capture", {}).items():
+        value = result["body"]
+        for part in path.split("."):
+            value = value.get(part) if isinstance(value, dict) else None
+        if isinstance(value, (str, int)):
+            os.environ[name] = str(value)
+
+
 def run(manifest, args):
     url = urllib.parse.urlparse(manifest["base_url"])
     if port_in_use(url.hostname, url.port):
@@ -103,7 +113,11 @@ def run(manifest, args):
                         sys.exit("a aplicação não subiu:\n" + failed.read()[-3000:])
                 time.sleep(0.5)
             time.sleep(1)
-            results = [{"name": item["name"], **send(manifest["base_url"], item)} for item in manifest["requests"]]
+            results = []
+            for item in manifest["requests"]:
+                result = send(manifest["base_url"], item)
+                capture_variables(item, result)
+                results.append({"name": item["name"], **result})
         finally:
             if process.poll() is None:
                 stop(process)

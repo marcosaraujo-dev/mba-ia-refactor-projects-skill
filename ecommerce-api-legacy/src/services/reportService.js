@@ -1,34 +1,35 @@
-const { PAYMENT_STATUS, UNKNOWN_STUDENT, MESSAGES } = require('../config/constants');
-const { withDatabaseMessage } = require('../utils/errors');
+const { PAYMENT_STATUS } = require('../utils/constants');
 
-function buildFinancialReport(rows) {
-    const courses = new Map();
+const UNKNOWN_STUDENT = 'Unknown';
 
-    for (const row of rows) {
-        if (!courses.has(row.course_id)) {
-            courses.set(row.course_id, { course: row.course_title, revenue: 0, students: [] });
-        }
-        if (row.enrollment_id === null) continue;
-
-        const course = courses.get(row.course_id);
-        if (row.payment_status === PAYMENT_STATUS.PAID) course.revenue += row.payment_amount;
-        course.students.push({
-            student: row.user_id === null ? UNKNOWN_STUDENT : row.user_name,
-            paid: row.payment_amount ?? 0,
-        });
+class ReportService {
+    constructor({ reportModel }) {
+        this.reportModel = reportModel;
     }
 
-    return [...courses.values()];
+    async financialReport() {
+        const rows = await this.reportModel.listCourseEnrollments();
+        const byCourse = new Map();
+
+        for (const row of rows) {
+            if (!byCourse.has(row.course_id)) {
+                byCourse.set(row.course_id, { course: row.course_title, revenue: 0, students: [] });
+            }
+            if (row.enrollment_id !== null) this.addEnrollment(byCourse.get(row.course_id), row);
+        }
+        return [...byCourse.values()];
+    }
+
+    addEnrollment(courseData, row) {
+        const hasPayment = row.payment_amount !== null;
+        if (hasPayment && row.payment_status === PAYMENT_STATUS.PAID) {
+            courseData.revenue += row.payment_amount;
+        }
+        courseData.students.push({
+            student: row.user_name !== null ? row.user_name : UNKNOWN_STUDENT,
+            paid: hasPayment ? row.payment_amount : 0
+        });
+    }
 }
 
-function createReportService({ models }) {
-    return {
-        async financialReport() {
-            const rows = await withDatabaseMessage(MESSAGES.DATABASE_ERROR,
-                () => models.reports.listEnrollmentsByCourse());
-            return buildFinancialReport(rows);
-        },
-    };
-}
-
-module.exports = { createReportService, buildFinancialReport };
+module.exports = ReportService;

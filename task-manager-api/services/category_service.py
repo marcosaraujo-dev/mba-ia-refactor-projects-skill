@@ -1,58 +1,49 @@
-from models import Category, Task
-from services.transaction import unit_of_work
-from utils import constants, validators
-from utils.errors import NotFoundError
-
-UPDATABLE_FIELDS = ('name', 'description', 'color')
-
-
-def list_categories_with_task_count():
-    counts = Task.count_grouped_by(Task.category_id)
-    return [(category, counts.get(category.id, 0)) for category in Category.list_all()]
+"""Regras de categorias."""
+from database import db
+from models.category import Category
+from models.task import Task
+from services.transaction import transaction
+from utils.constants import DEFAULT_COLOR
+from utils.errors import NotFoundError, ValidationError
 
 
-def get_category(category_id):
-    category = Category.find_by_id(category_id)
-    if not category:
-        raise NotFoundError('Categoria não encontrada')
-    return category
+class CategoryService:
+    def get(self, category_id):
+        category = db.session.get(Category, category_id)
+        if not category:
+            raise NotFoundError('Categoria não encontrada')
+        return category
 
+    def list_categories(self):
+        categories = db.session.execute(db.select(Category).order_by(Category.id)).scalars().all()
+        task_counts = Task.count_grouped_by(Task.category_id)
+        result = []
+        for category in categories:
+            data = category.to_dict()
+            data['task_count'] = task_counts.get(category.id, 0)
+            result.append(data)
+        return result
 
-def _validate_fields(fields):
-    if 'name' in fields:
-        validators.required_name(fields['name'])
-    if 'description' in fields:
-        validators.scalar(fields['description'], 'Descrição inválida')
-    if 'color' in fields:
-        validators.scalar(fields['color'], 'Cor inválida')
-    return fields
+    def create(self, data):
+        name = data.get('name')
+        if not name:
+            raise ValidationError('Nome é obrigatório')
+        category = Category(name=name, description=data.get('description', ''),
+                            color=data.get('color', DEFAULT_COLOR))
+        with transaction('Erro ao criar categoria'):
+            db.session.add(category)
+        return category
 
+    def update(self, category, data):
+        with transaction('Erro ao atualizar'):
+            for field in ('name', 'description', 'color'):
+                if field in data:
+                    setattr(category, field, data[field])
+        return category
 
-def create_category(data):
-    validators.require_body(data)
-    fields = _validate_fields({
-        'name': validators.required(data.get('name'), 'Nome é obrigatório'),
-        'description': data.get('description', ''),
-        'color': data.get('color', constants.DEFAULT_COLOR),
-    })
-    category = Category(**fields)
-    with unit_of_work('Erro ao criar categoria') as session:
-        session.add(category)
-    return category
-
-
-def update_category(category_id, read_body):
-    category = get_category(category_id)
-    data = validators.update_body(read_body(), UPDATABLE_FIELDS)
-    changes = _validate_fields({field: data[field] for field in UPDATABLE_FIELDS if field in data})
-    with unit_of_work('Erro ao atualizar'):
-        for field, value in changes.items():
-            setattr(category, field, value)
-    return category
-
-
-def delete_category(category_id):
-    """As tasks da categoria são mantidas e desvinculadas pelo relacionamento."""
-    category = get_category(category_id)
-    with unit_of_work('Erro ao deletar') as session:
-        session.delete(category)
+    def delete(self, category):
+        """Desvincula as tasks da categoria e a remove na mesma transação."""
+        with transaction('Erro ao deletar'):
+            db.session.execute(
+                db.update(Task).where(Task.category_id == category.id).values(category_id=None))
+            db.session.delete(category)

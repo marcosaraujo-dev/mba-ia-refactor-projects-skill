@@ -1,9 +1,9 @@
 function createReportController({ reportService }) {
     return {
-        async financial(req, res) {
+        async financialReport(req, res) {
             res.json(await reportService.financialReport());
-        },
+        }
     };
 }
 
-module.exports = { createReportController };
+module.exports = createReportController;

@@ -1,15 +1,19 @@
-const crypto = require('node:crypto');
-const { ForbiddenError } = require('../utils/errors');
+const crypto = require('crypto');
+const { forbidden } = require('../utils/errors');
 
-const digest = (value) => crypto.createHash('sha256').update(value).digest();
+const ADMIN_TOKEN_HEADER = 'x-admin-token';
 
-// Sem ADMIN_TOKEN configurado, as rotas administrativas ficam desabilitadas.
-function requireAdmin({ adminToken }) {
+const digest = (value) => crypto.createHash('sha256').update(String(value)).digest();
+
+// Exige X-Admin-Token == ADMIN_TOKEN (tempo constante). Sem configuração: sempre 403.
+function createAdminAuth(config) {
     return (req, res, next) => {
-        const sent = req.get('X-Admin-Token') || '';
-        const allowed = adminToken !== '' && crypto.timingSafeEqual(digest(sent), digest(adminToken));
-        next(allowed ? undefined : new ForbiddenError());
+        const provided = req.get(ADMIN_TOKEN_HEADER);
+        const allowed = Boolean(config.adminToken) && Boolean(provided)
+            && crypto.timingSafeEqual(digest(provided), digest(config.adminToken));
+
+        return allowed ? next() : next(forbidden());
     };
 }
 
-module.exports = { requireAdmin };
+module.exports = createAdminAuth;

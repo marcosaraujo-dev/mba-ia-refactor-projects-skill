@@ -1,34 +1,40 @@
-from flask import jsonify, request
+from flask import jsonify
 
-from middlewares.admin_token import has_admin_token
-from services import user_service
-
-
-def list_users():
-    users = user_service.list_users_with_task_count()
-    return jsonify([dict(user.to_dict(), task_count=count) for user, count in users]), 200
+from controllers._request import json_body
+from middlewares.auth import admin_token_valid, ensure_self_or_privileged, is_privileged
 
 
-def get_user(user_id):
-    user = user_service.get_user(user_id)
-    tasks = user_service.get_user_tasks(user_id)
-    return jsonify(dict(user.to_dict(), tasks=[task.to_dict() for task in tasks])), 200
+class UserController:
+    def __init__(self, user_service):
+        self.users = user_service
 
+    def list(self):
+        return jsonify(self.users.list_users()), 200
 
-def create_user():
-    user = user_service.create_user(request.get_json(), has_admin_token())
-    return jsonify(user.to_dict()), 201
+    def get(self, user_id):
+        ensure_self_or_privileged(user_id)
+        user = self.users.get(user_id)
+        return jsonify(self.users.detail(user)), 200
 
+    def create(self):
+        data = json_body()
+        user = self.users.create(data, can_assign_privileged_role=admin_token_valid())
+        return jsonify(user.to_dict()), 201
 
-def update_user(user_id):
-    user = user_service.update_user(user_id, request.get_json, has_admin_token())
-    return jsonify(user.to_dict()), 200
+    def update(self, user_id):
+        ensure_self_or_privileged(user_id)
+        user = self.users.get(user_id)
+        data = json_body()
+        self.users.update(user, data, privileged=is_privileged())
+        return jsonify(user.to_dict()), 200
 
+    def delete(self, user_id):
+        ensure_self_or_privileged(user_id)
+        user = self.users.get(user_id)
+        self.users.delete(user)
+        return jsonify({'message': 'Usuário deletado com sucesso'}), 200
 
-def delete_user(user_id):
-    user_service.delete_user(user_id)
-    return jsonify({'message': 'Usuário deletado com sucesso'}), 200
-
-
-def get_user_tasks(user_id):
-    return jsonify([task.to_user_task_dict() for task in user_service.get_user_tasks(user_id)]), 200
+    def tasks(self, user_id):
+        ensure_self_or_privileged(user_id)
+        user = self.users.get(user_id)
+        return jsonify(self.users.list_tasks(user)), 200

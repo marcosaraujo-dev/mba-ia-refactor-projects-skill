@@ -135,46 +135,49 @@ Outras decisões:
 | A Fase 3 declarou 62/62 e deixou passar uma mensagem alterada em `POST /login {}`. O `smoke_test.py` comparava só o formato do corpo | Passou a comparar valores (ignorando datas e campos voláteis declarados) e a exigir que campos removidos sumam. O projeto 1 foi restaurado e refatorado de novo |
 | A skill usou `git rm`, alterando o índice do git | Regra explícita no `SKILL.md` |
 | A varredura reproduzia um segredo na saída e não detectava `globalCache` | Mascaramento por linha e regra sem distinção de maiúsculas |
-| Instruções globais do usuário (`~/.claude`) entravam na sessão e poderiam mascarar falhas da skill | Execuções com `--setting-sources project,local` e `claudeMdExcludes` |
+| Instruções globais do usuário (`~/.claude`) entravam na sessão e poderiam mascarar falhas da skill | Execuções com `--setting-sources project,local` |
+| Revisão reprovou a 1ª rodada: AP-09 (HIGH) ficava como pendência, com rotas comuns sem guarda e checkout sem verificar a senha | `contract-policy.md` passou a exigir que a Fase 3 **feche** CRITICAL/HIGH, declarando a mudança de contrato; playbook T05, catálogo, `validation.md` e `smoke_test.py` (login e reaproveitamento do token) alinhados; skill executada de novo nos três projetos |
+| Na 2ª rodada, o projeto 3 ficou sem `controllers/` (as rotas fizeram esse papel) | `mvc-guidelines.md` exige `controllers/` como camada própria; projeto 3 executado de novo |
+| No Git Bash do Windows, `/refactor-arch` virava um caminho de arquivo e a skill nem rodava | Executar com `MSYS_NO_PATHCONV=1` (ou no PowerShell) |
 
 ## Resultados
 
-Execuções com Claude Code 2.1.333 em 02/12/2026, em modo não interativo (`claude -p`, respondendo `y` na mesma
-sessão após a Fase 2) e sem as configurações globais do usuário. Relatórios em [`reports/`](reports/).
+Execuções com Claude Code 2.1.333 em 09/12/2026, em modo não interativo (`claude -p`, respondendo `y` na mesma
+sessão após a Fase 2), sobre o código original (commit `6d1ce62`) e usando apenas as configurações do projeto.
+Esta é a **segunda rodada**: a primeira (02/12/2026) foi reprovada porque o AP-09 (HIGH) ficou como pendência
+(ver [Revisão do AP-09](#revisão-do-ap-09)). Relatórios em [`reports/`](reports/).
 
 ### Resumo das auditorias
 
 | Projeto | Stack detectada | CRITICAL | HIGH | MEDIUM | LOW | Total |
 |---|---|---|---|---|---|---|
-| 1 — [`audit-project-1.md`](reports/audit-project-1.md) | Python + Flask 3.1.1 | 6 | 4 | 5 | 3 | **18** |
-| 2 — [`audit-project-2.md`](reports/audit-project-2.md) | JavaScript + Express 4.22.1 | 4 | 6 | 3 | 3 | **16** |
-| 3 — [`audit-project-3.md`](reports/audit-project-3.md) | Python + Flask 3.0.0 | 3 | 4 | 6 | 3 | **16** |
+| 1 — [`audit-project-1.md`](reports/audit-project-1.md) | Python + Flask 3.1.1 | 5 | 4 | 4 | 3 | **16** |
+| 2 — [`audit-project-2.md`](reports/audit-project-2.md) | JavaScript + Express 4.22.1 | 5 | 4 | 4 | 3 | **16** |
+| 3 — [`audit-project-3.md`](reports/audit-project-3.md) | Python 3.11 + Flask 3.0.0 | 5 | 6 | 5 | 3 | **19** |
 
 ### Antes e depois
 
 | Projeto | Antes | Depois |
 |---|---|---|
-| 1 | 4 arquivos (`app`, `controllers`, `models`, `database`), ~780 linhas | `app.py` + `src/` com `routes`, `controllers`, `validators`, `services`, `models`, `database`, `middlewares`, configuração e erros |
-| 2 | 3 arquivos (`app`, `AppManager`, `utils`), ~180 linhas | `src/` com `config`, `database`, `models`, `services`, `controllers`, `routes`, `middlewares`, `validators`, `utils` e `createApp` |
-| 3 | `models`, `routes`, `services`, `utils`, com regra e consultas dentro das rotas | Estrutura mantida e completada com `config`, `controllers` e `middlewares`; rotas só mapeiam; categorias separadas dos relatórios |
+| 1 | 4 arquivos (`app`, `controllers`, `models`, `database`), ~780 linhas | `app.py` + `routes`, `controllers`, `validators`, `services`, `models`, `middlewares`, `config`, `constants`, `database` e `exceptions` |
+| 2 | 3 arquivos (`app`, `AppManager`, `utils`), ~180 linhas | `src/` com `config`, `database`, `models`, `services`, `controllers`, `routes`, `middlewares`, `utils` e `createApp` |
+| 3 | `models`, `routes`, `services`, `utils`, com regra e consultas dentro das rotas | Estrutura mantida e completada com `config.py`, `controllers`, `middlewares`; rotas só mapeiam método, caminho e guarda |
 
 Árvores finais:
 
 ```
 code-smells-project/        ecommerce-api-legacy/       task-manager-api/
 ├── app.py                  └── src/                    ├── app.py
-└── src/                        ├── app.js              ├── database.py
-    ├── factory.py              ├── createApp.js        ├── seed.py
-    ├── config.py               ├── config/             ├── config/
-    ├── constants.py            ├── database/           ├── models/
-    ├── errors.py               ├── models/             ├── routes/
-    ├── routes/                 ├── services/           ├── controllers/
-    ├── controllers/            ├── controllers/        ├── services/
-    ├── validators/             ├── routes/             ├── middlewares/
-    ├── services/               ├── middlewares/        └── utils/
-    ├── models/                 ├── validators/
-    ├── database/               └── utils/
-    └── middlewares/
+├── config.py                   ├── app.js              ├── config.py
+├── constants.py                ├── createApp.js        ├── database.py
+├── exceptions.py               ├── config/             ├── seed.py
+├── database.py                 ├── database/           ├── models/
+├── routes/                     ├── models/             ├── routes/
+├── controllers/                ├── services/           ├── controllers/
+├── validators/                 ├── controllers/        ├── services/
+├── services/                   ├── routes/             ├── middlewares/
+├── models/                     ├── middlewares/        └── utils/
+└── middlewares/                └── utils/
 ```
 
 ### Checklist de validação
@@ -188,7 +191,7 @@ code-smells-project/        ecommerce-api-legacy/       task-manager-api/
 | **Fase 2** — relatório segue o template | ✅ | ✅ | ✅ |
 | Cada finding tem arquivo e linhas | ✅ | ✅ | ✅ |
 | Findings ordenados CRITICAL → LOW | ✅ | ✅ | ✅ |
-| Mínimo de 5 findings | ✅ 18 | ✅ 16 | ✅ 16 |
+| Mínimo de 5 findings | ✅ 16 | ✅ 16 | ✅ 19 |
 | APIs deprecated verificadas | ✅ nenhuma no projeto | ✅ 9 pacotes no lockfile | ✅ `utcnow`, `Query.get` |
 | Skill pausa antes da Fase 3 | ✅ | ✅ | ✅ |
 | **Fase 3** — estrutura segue o padrão MVC | ✅ | ✅ | ✅ |
@@ -199,34 +202,67 @@ code-smells-project/        ecommerce-api-legacy/       task-manager-api/
 | Error handling centralizado | ✅ | ✅ | ✅ |
 | Entry point claro | ✅ `app.py` | ✅ `src/app.js` | ✅ `app.py` |
 | Aplicação inicia sem erros | ✅ | ✅ | ✅ |
-| Endpoints originais respondem | ✅ 19/19 | ✅ 3/3 | ✅ 22/22 |
+| Endpoints originais respondem² | ✅ 88/88 | ✅ 14/14 | ✅ 87/87 |
+| **AP-09 (HIGH) resolvido, não só recomendado** | ✅ | ✅ | ✅ |
 
-¹ O seed do projeto 1 mantém senhas de demonstração fora de produção, substituíveis por variáveis de ambiente.
+¹ O seed do projeto 1 mantém senhas de demonstração, gravadas com hash.
+² Contagem do próprio `smoke_test.py` da skill (inclui os casos novos de 401/403). Toda diferença em relação à linha de base
+é uma mudança declarada em *Contract Changes*.
 
 `validate_report.py` confirmou a estrutura, a ordem e a existência das linhas citadas nos três relatórios, contra
 o código original.
 
+### Revisão do AP-09
+
+O revisor reprovou a primeira rodada: o AP-09 era recomendado e registrado como pendência, e o problema continuava
+(rotas de produtos, usuários e pedidos sem guarda no projeto 1; checkout do projeto 2 aceitando conta existente sem
+verificar a senha). A correção foi na **skill**, não nos projetos:
+
+- [`contract-policy.md`](code-smells-project/.claude/skills/refactor-arch/references/contract-policy.md) ganhou a
+  **regra de fechamento**: a Fase 3 fecha todo finding CRITICAL e HIGH; "quebraria os clientes" deixa de ser motivo
+  para adiar. Mudança de contrato necessária é declarada na Fase 2 (o usuário aprova com `y`) e aplicada na Fase 3.
+  Só sobra pendência para ação fora do código (rotacionar segredo) ou decisão de negócio sem resposta no código.
+  Os itens 7 a 9 definem o contrato do AP-09: Bearer obrigatório nas rotas comuns (401), dono ou papel (403) e senha
+  verificada onde só havia e-mail.
+- O catálogo (sinais do AP-09), o playbook (T05: token assinado, guarda na tabela de rotas, dono/papel, prova de senha),
+  o `SKILL.md` e o `validation.md` foram alinhados com isso.
+- O `smoke_test.py` aprendeu a fazer login e reaproveitar o token nas requisições seguintes (`capture` no manifesto),
+  para comparar o comportamento autenticado com a linha de base e exigir 401/403 nos casos sem credencial.
+- `mvc-guidelines.md` passou a exigir `controllers/` como camada própria (na primeira tentativa do projeto 3 a skill
+  deixou as rotas fazerem esse papel). O projeto 3 foi executado de novo com essa linha; os projetos 1 e 2 já a
+  cumpriam.
+
+| Projeto | Como o AP-09 foi fechado |
+|---|---|
+| 1 | `POST /login` emite token assinado e com expiração (mesmo campo `token`). `Authorization: Bearer` obrigatório em produtos, usuários, pedidos e relatórios (401). Escrita de catálogo, `GET /usuarios`, `GET /pedidos`, status de pedido e relatórios exigem `tipo = admin` no token ou `X-Admin-Token` (403). `/usuarios/<id>`, `/pedidos/usuario/<id>` e `POST /pedidos` só para o dono ou admin (403). Públicas: `/`, `/health`, `POST /login`, `POST /usuarios` |
+| 2 | Não há login no projeto, então a skill não inventou um. O checkout passou a **verificar a senha**: conta existente com senha ausente ou errada responde 401; conta nova sem senha responde 400 (acabou a senha padrão `123456`). Rotas administrativas seguem com `X-Admin-Token` |
+| 3 | Token assinado e com expiração. Bearer obrigatório em todas as rotas, exceto `/`, `/health`, `POST /login` e `POST /users` (401). Dono ou privilegiado em `/users/<id>`, `/tasks/<id>` e relatórios por usuário; dados de todos e categorias (escrita) exigem papel `admin` ou `X-Admin-Token` (403). `role` `admin`/`manager` e `active` vindos do cliente exigem `X-Admin-Token` |
+
 ### Verificação independente
 
-Além da validação feita pela própria skill, as respostas dos projetos originais foram gravadas antes e comparadas
-depois, a partir de um clone limpo com ambientes novos e com `ADMIN_TOKEN` definido:
+Feita fora da skill, a partir de uma cópia limpa de cada projeto (dependências em ambiente virtual novo, `ADMIN_TOKEN`
+definido), com um roteiro próprio que chama as rotas com e sem credencial. Resultado dos casos que fecham o AP-09:
 
-| Projeto | Requisições idênticas | Diferenças, todas declaradas em *Contract Changes* |
-|---|---|---|
-| 1 | 32/36 | `senha`, `secret_key`, `db_path` e `debug` removidos; login com SQL Injection agora devolve 401 |
-| 2 | 7/8 | ordem dos alunos no relatório passou a ser estável (antes dependia dos callbacks) |
-| 3 | 39/43 | `password` removido; o token do login agora é assinado |
+| Caso | P1 | P2 | P3 |
+|---|:-:|:-:|:-:|
+| Rota de dados sem token | 401 | — | 401 |
+| Token falso (`fake-...`) | 401 | — | 401 |
+| Usuário comum acessando dado de outro | 403 | — | 403 |
+| Usuário comum em rota de gestão (relatórios, listagem geral) | 403 | — | 403 |
+| Administrador | 200 | — | 200 |
+| Checkout, conta existente sem senha / senha errada | — | 401 / 401 | — |
+| Checkout, conta existente com a senha correta | — | 200 | — |
+| Rotas administrativas sem `X-Admin-Token` | 403 | 403 | — |
 
-Sem token, as rotas administrativas respondem 403.
+Nenhuma resposta 5xx em 121 requisições (50 + 14 + 57).
 
 ### Logs das aplicações após a refatoração
 
-Gerados em 02/12/2026 por um roteiro de testes que copia cada projeto para um diretório temporário, sobe a
-aplicação, chama as rotas (sucesso e erro) e grava as respostas e a saída do servidor. As requisições usam
-`ADMIN_TOKEN` de teste; os casos sem token estão indicados. Nos logs, horários e avisos do servidor de
-desenvolvimento foram omitidos.
+Gerados em 09/12/2026 por esse roteiro, que copia cada projeto para um diretório temporário, sobe a aplicação, faz login
+quando há login, chama as rotas (sucesso e erro) e grava as respostas e a saída do servidor. `ADMIN_TOKEN` de teste
+definido; os casos sem credencial estão indicados. Nos logs, horários e avisos do servidor de desenvolvimento foram omitidos.
 
-#### `code-smells-project` — 36 requisições, 19 rotas, nenhuma resposta 5xx
+#### `code-smells-project` — 50 requisições, 19 rotas, nenhuma resposta 5xx
 
 <details>
 <summary>Requisições e status</summary>
@@ -234,40 +270,52 @@ desenvolvimento foram omitidos.
 ```
 200  GET /
 200  GET /health
+200  POST /login   (cliente)
+200  POST /login   (admin)
+401  POST /login   (senha errada)
+401  POST /login   (usuário inexistente)
+400  POST /login   (sem dados)
+401  GET /produtos   (sem token)
+401  GET /produtos   (token falso)
 200  GET /produtos
 200  GET /produtos/1
 404  GET /produtos/999
 200  GET /produtos/busca?q=Mouse
 200  GET /produtos/busca?categoria=moveis&preco_min=100&preco_max=5000
-201  POST /produtos
-400  POST /produtos
-400  POST /produtos
-400  POST /produtos
+201  POST /produtos   (admin)
+403  POST /produtos   (cliente comum)
+400  POST /produtos   (sem dados)
+400  POST /produtos   (preço negativo)
+400  POST /produtos   (nome vazio)
 200  PUT /produtos/11
 404  PUT /produtos/999
 200  DELETE /produtos/11
 404  DELETE /produtos/999
 200  GET /usuarios
-200  GET /usuarios/1
+403  GET /usuarios   (cliente comum)
+200  GET /usuarios/2   (próprio)
+403  GET /usuarios/1   (de outro usuário)
 404  GET /usuarios/999
-201  POST /usuarios
-400  POST /usuarios
-200  POST /login
-200  POST /login
-401  POST /login
-401  POST /login
-400  POST /login
-201  POST /pedidos
-400  POST /pedidos
-400  POST /pedidos
-400  POST /pedidos
+201  POST /usuarios   (cadastro público)
+400  POST /usuarios   (sem dados)
+201  POST /pedidos   (próprio)
+403  POST /pedidos   (em nome de outro)
+400  POST /pedidos   (sem itens)
+400  POST /pedidos   (produto inexistente)
+400  POST /pedidos   (estoque insuficiente)
+401  POST /pedidos   (sem token)
 200  GET /pedidos
-200  GET /pedidos/usuario/2
+403  GET /pedidos   (cliente comum)
+200  GET /pedidos/usuario/2   (próprio)
+403  GET /pedidos/usuario/1   (de outro usuário)
 200  PUT /pedidos/1/status
-400  PUT /pedidos/1/status
+400  PUT /pedidos/1/status   (status inválido)
+403  PUT /pedidos/1/status   (cliente comum)
 200  GET /relatorios/vendas
-200  POST /admin/query
-200  POST /admin/reset-db
+403  GET /relatorios/vendas   (cliente comum)
+200  POST /admin/query   (com X-Admin-Token)
+400  POST /admin/query   (só leitura)
+200  POST /admin/reset-db   (com X-Admin-Token)
 403  POST /admin/query   (sem token)
 403  POST /admin/reset-db   (sem token)
 ```
@@ -278,79 +326,97 @@ desenvolvimento foram omitidos.
 <summary>Log do servidor</summary>
 
 ```
-INFO __main__: servidor iniciado em http://127.0.0.1:5000
- * Serving Flask app 'src.factory'
+INFO __main__: Servidor iniciado em http://127.0.0.1:5000
+ * Serving Flask app 'app'
  * Debug mode: off
  * Running on http://127.0.0.1:5000
 "GET / HTTP/1.1" 200
 "GET /health HTTP/1.1" 200
+INFO services.usuario_service: Login bem-sucedido: usuário 2
+"POST /login HTTP/1.1" 200
+INFO services.usuario_service: Login bem-sucedido: usuário 1
+"POST /login HTTP/1.1" 200
+WARNING services.usuario_service: Login falhou
+"POST /login HTTP/1.1" 401
+WARNING services.usuario_service: Login falhou
+"POST /login HTTP/1.1" 401
+"POST /login HTTP/1.1" 400
+"GET /produtos HTTP/1.1" 401
+"GET /produtos HTTP/1.1" 401
+INFO services.produto_service: Listando 10 produtos
 "GET /produtos HTTP/1.1" 200
 "GET /produtos/1 HTTP/1.1" 200
 "GET /produtos/999 HTTP/1.1" 404
 "GET /produtos/busca?q=Mouse HTTP/1.1" 200
 "GET /produtos/busca?categoria=moveis&preco_min=100&preco_max=5000 HTTP/1.1" 200
-INFO src.services.produto_service: produto 11 criado
+INFO services.produto_service: Produto criado com ID: 11
 "POST /produtos HTTP/1.1" 201
+"POST /produtos HTTP/1.1" 403
 "POST /produtos HTTP/1.1" 400
 "POST /produtos HTTP/1.1" 400
 "POST /produtos HTTP/1.1" 400
 "PUT /produtos/11 HTTP/1.1" 200
 "PUT /produtos/999 HTTP/1.1" 404
-INFO src.services.produto_service: produto 11 excluído
+INFO services.produto_service: Produto 11 deletado
 "DELETE /produtos/11 HTTP/1.1" 200
 "DELETE /produtos/999 HTTP/1.1" 404
 "GET /usuarios HTTP/1.1" 200
-"GET /usuarios/1 HTTP/1.1" 200
+"GET /usuarios HTTP/1.1" 403
+"GET /usuarios/2 HTTP/1.1" 200
+"GET /usuarios/1 HTTP/1.1" 403
 "GET /usuarios/999 HTTP/1.1" 404
-INFO src.services.usuario_service: usuário 4 criado
+INFO services.usuario_service: Usuário criado: id 4
 "POST /usuarios HTTP/1.1" 201
 "POST /usuarios HTTP/1.1" 400
-INFO src.services.usuario_service: login do usuário 4
-"POST /login HTTP/1.1" 200
-INFO src.services.usuario_service: login do usuário 2
-"POST /login HTTP/1.1" 200
-WARNING src.services.usuario_service: tentativa de login recusada
-"POST /login HTTP/1.1" 401
-WARNING src.services.usuario_service: tentativa de login recusada
-"POST /login HTTP/1.1" 401
-"POST /login HTTP/1.1" 400
-INFO src.services.notificacao_service: envio simulado por e-mail: pedido 1 do usuário 2
-INFO src.services.notificacao_service: envio simulado por SMS: pedido 1 do usuário 2
-INFO src.services.notificacao_service: envio simulado por push: pedido 1 do usuário 2
+INFO services.notificacao_service: Notificação (e-mail) pedido 1 criado para usuario 2
+INFO services.notificacao_service: Notificação (SMS) pedido 1 recebido
+INFO services.notificacao_service: Notificação (push) novo pedido 1 recebido pelo sistema
 "POST /pedidos HTTP/1.1" 201
+"POST /pedidos HTTP/1.1" 403
 "POST /pedidos HTTP/1.1" 400
 "POST /pedidos HTTP/1.1" 400
 "POST /pedidos HTTP/1.1" 400
+"POST /pedidos HTTP/1.1" 401
 "GET /pedidos HTTP/1.1" 200
+"GET /pedidos HTTP/1.1" 403
 "GET /pedidos/usuario/2 HTTP/1.1" 200
-INFO src.services.notificacao_service: pedido 1 aprovado: preparar envio
+"GET /pedidos/usuario/1 HTTP/1.1" 403
+INFO services.notificacao_service: Pedido 1 aprovado; preparar envio
 "PUT /pedidos/1/status HTTP/1.1" 200
 "PUT /pedidos/1/status HTTP/1.1" 400
+"PUT /pedidos/1/status HTTP/1.1" 403
 "GET /relatorios/vendas HTTP/1.1" 200
+"GET /relatorios/vendas HTTP/1.1" 403
 "POST /admin/query HTTP/1.1" 200
-WARNING src.services.admin_service: banco de dados resetado
+"POST /admin/query HTTP/1.1" 400
+WARNING services.admin_service: Banco de dados resetado
 "POST /admin/reset-db HTTP/1.1" 200
+"POST /admin/query HTTP/1.1" 403
+"POST /admin/reset-db HTTP/1.1" 403
 ```
 
 </details>
 
-#### `ecommerce-api-legacy` — 8 requisições, 3 rotas, nenhuma resposta 5xx
+#### `ecommerce-api-legacy` — 14 requisições, 3 rotas, nenhuma resposta 5xx
 
 <details>
 <summary>Requisições e status</summary>
 
 ```
-200  POST /api/checkout
-400  POST /api/checkout
-200  POST /api/checkout
-404  POST /api/checkout
-400  POST /api/checkout
-200  GET /api/admin/financial-report
-200  DELETE /api/users/1
-200  GET /api/admin/financial-report
+200  POST /api/checkout   (conta nova)
+200  POST /api/checkout   (conta existente, senha correta)
+401  POST /api/checkout   (conta existente, senha errada)
+401  POST /api/checkout   (conta existente, sem senha)
+400  POST /api/checkout   (conta nova, sem senha)
+400  POST /api/checkout   (cartão recusado)
+404  POST /api/checkout   (curso inexistente)
+400  POST /api/checkout   (dados incompletos)
+400  POST /api/checkout   (cartão numérico)
+200  GET /api/admin/financial-report   (com token)
+200  DELETE /api/users/2   (com token)
+200  GET /api/admin/financial-report   (após exclusão)
 403  GET /api/admin/financial-report   (sem token)
 403  DELETE /api/users/1   (sem token)
-403  GET /api/admin/financial-report   (sem token)
 ```
 
 </details>
@@ -359,16 +425,15 @@ WARNING src.services.admin_service: banco de dados resetado
 <summary>Log do servidor</summary>
 
 ```
-> desafio-arquitetura-ia-boilerplate@1.0.0 start
-> node src/app.js
-INFO LMS API rodando na porta 3000
-INFO Checkout concluído: curso 2, usuário 2, matrícula 2
-INFO Checkout concluído: curso 2, usuário 1, matrícula 3
+[INFO] Frankenstein LMS rodando na porta 3000...
+[INFO] Checkout concluído { userId: 2, courseId: 2, enrollmentId: 2 }
+[INFO] Checkout concluído { userId: 2, courseId: 2, enrollmentId: 3 }
+[INFO] Usuário removido { userId: 2 }
 ```
 
 </details>
 
-#### `task-manager-api` — 43 requisições, 22 rotas, nenhuma resposta 5xx
+#### `task-manager-api` — 57 requisições, 22 rotas, nenhuma resposta 5xx
 
 <details>
 <summary>Requisições e status</summary>
@@ -376,49 +441,61 @@ INFO Checkout concluído: curso 2, usuário 1, matrícula 3
 ```
 200  GET /
 200  GET /health
+200  POST /login   (usuário comum)
+200  POST /login   (admin)
+401  POST /login   (senha errada)
+400  POST /login   (sem dados)
+401  GET /tasks   (sem token)
+401  GET /tasks   (token falso)
 200  GET /tasks
+403  GET /tasks   (usuário comum)
 200  GET /tasks/1
 404  GET /tasks/999
+403  GET /tasks/1   (task de outro)
 201  POST /tasks
-400  POST /tasks
-400  POST /tasks
-400  POST /tasks
-404  POST /tasks
-400  POST /tasks
+400  POST /tasks   (sem dados)
+400  POST /tasks   (título curto)
+400  POST /tasks   (prioridade inválida)
+404  POST /tasks   (usuário inexistente)
+403  POST /tasks   (em nome de outro)
 200  PUT /tasks/11
 404  PUT /tasks/999
 200  GET /tasks/search?q=bug
 200  GET /tasks/search?status=pending&priority=1&user_id=1
 200  GET /tasks/stats
+403  GET /tasks/stats   (usuário comum)
 200  DELETE /tasks/11
 404  DELETE /tasks/999
 200  GET /users
-200  GET /users/1
+403  GET /users   (usuário comum)
+200  GET /users/2   (próprio)
+403  GET /users/1   (de outro)
 404  GET /users/999
-201  POST /users
-409  POST /users
-400  POST /users
+201  POST /users   (cadastro público)
+409  POST /users   (e-mail duplicado)
+400  POST /users   (sem dados)
+403  POST /users   (role admin, sem token)
+201  POST /users   (role admin, com X-Admin-Token)
 200  PUT /users/4
 404  PUT /users/999
+403  PUT /users/2   (promover a si mesmo, sem token)
 200  GET /users/1/tasks
 404  GET /users/999/tasks
-200  POST /login
-401  POST /login
-400  POST /login
 200  DELETE /users/4
 404  DELETE /users/999
 200  GET /reports/summary
+403  GET /reports/summary   (usuário comum)
 200  GET /reports/user/1
 404  GET /reports/user/999
 200  GET /categories
+401  GET /categories   (sem token)
 201  POST /categories
-400  POST /categories
+400  POST /categories   (sem dados)
+403  POST /categories   (usuário comum)
 200  PUT /categories/5
 404  PUT /categories/999
 200  DELETE /categories/5
 404  DELETE /categories/999
-403  POST /users   (role admin, sem token)
-201  POST /users   (role admin, com token)
 ```
 
 </details>
@@ -427,53 +504,68 @@ INFO Checkout concluído: curso 2, usuário 1, matrícula 3
 <summary>Log do servidor</summary>
 
 ```
- * Serving Flask app 'app'
+* Serving Flask app 'app'
  * Debug mode: off
  * Running on http://127.0.0.1:5000
 "GET / HTTP/1.1" 200
 "GET /health HTTP/1.1" 200
+"POST /login HTTP/1.1" 200
+"POST /login HTTP/1.1" 200
+"POST /login HTTP/1.1" 401
+"POST /login HTTP/1.1" 400
+"GET /tasks HTTP/1.1" 401
+"GET /tasks HTTP/1.1" 401
 "GET /tasks HTTP/1.1" 200
+"GET /tasks HTTP/1.1" 403
 "GET /tasks/1 HTTP/1.1" 200
 "GET /tasks/999 HTTP/1.1" 404
-INFO services.task_service: task criada: id=11
+"GET /tasks/1 HTTP/1.1" 403
+INFO services.task_service: task criada: 11
 "POST /tasks HTTP/1.1" 201
 "POST /tasks HTTP/1.1" 400
 "POST /tasks HTTP/1.1" 400
 "POST /tasks HTTP/1.1" 400
 "POST /tasks HTTP/1.1" 404
-"POST /tasks HTTP/1.1" 400
-INFO services.task_service: task atualizada: id=11
+"POST /tasks HTTP/1.1" 403
+INFO services.task_service: task atualizada: 11
 "PUT /tasks/11 HTTP/1.1" 200
 "PUT /tasks/999 HTTP/1.1" 404
 "GET /tasks/search?q=bug HTTP/1.1" 200
 "GET /tasks/search?status=pending&priority=1&user_id=1 HTTP/1.1" 200
 "GET /tasks/stats HTTP/1.1" 200
-INFO services.task_service: task deletada: id=11
+"GET /tasks/stats HTTP/1.1" 403
+INFO services.task_service: task deletada: 11
 "DELETE /tasks/11 HTTP/1.1" 200
 "DELETE /tasks/999 HTTP/1.1" 404
 "GET /users HTTP/1.1" 200
-"GET /users/1 HTTP/1.1" 200
+"GET /users HTTP/1.1" 403
+"GET /users/2 HTTP/1.1" 200
+"GET /users/1 HTTP/1.1" 403
 "GET /users/999 HTTP/1.1" 404
-INFO services.user_service: usuário criado: id=4
+INFO services.user_service: usuário criado: 4
 "POST /users HTTP/1.1" 201
 "POST /users HTTP/1.1" 409
 "POST /users HTTP/1.1" 400
+"POST /users HTTP/1.1" 403
+INFO services.user_service: usuário criado: 5
+"POST /users HTTP/1.1" 201
 "PUT /users/4 HTTP/1.1" 200
 "PUT /users/999 HTTP/1.1" 404
+"PUT /users/2 HTTP/1.1" 403
 "GET /users/1/tasks HTTP/1.1" 200
 "GET /users/999/tasks HTTP/1.1" 404
-"POST /login HTTP/1.1" 200
-"POST /login HTTP/1.1" 401
-"POST /login HTTP/1.1" 400
-INFO services.user_service: usuário deletado: id=4
+INFO services.user_service: usuário deletado: 4
 "DELETE /users/4 HTTP/1.1" 200
 "DELETE /users/999 HTTP/1.1" 404
 "GET /reports/summary HTTP/1.1" 200
+"GET /reports/summary HTTP/1.1" 403
 "GET /reports/user/1 HTTP/1.1" 200
 "GET /reports/user/999 HTTP/1.1" 404
 "GET /categories HTTP/1.1" 200
+"GET /categories HTTP/1.1" 401
 "POST /categories HTTP/1.1" 201
 "POST /categories HTTP/1.1" 400
+"POST /categories HTTP/1.1" 403
 "PUT /categories/5 HTTP/1.1" 200
 "PUT /categories/999 HTTP/1.1" 404
 "DELETE /categories/5 HTTP/1.1" 200
@@ -484,32 +576,40 @@ INFO services.user_service: usuário deletado: id=4
 
 ### Mudanças de comportamento
 
-- Rotas administrativas (`/admin/*` no projeto 1; `/api/admin/financial-report` e `DELETE /api/users/:id` no projeto 2) exigem o header `X-Admin-Token` igual à variável `ADMIN_TOKEN`; sem ela, respondem 403.
+- Rotas comuns exigem login (`Authorization: Bearer <token>` do `POST /login`) nos projetos 1 e 3; sem credencial, 401. Dono ou papel adequado: 403.
+- Projeto 2: o checkout exige a senha de conta existente (401) e não cria mais conta com senha padrão (400).
+- Rotas administrativas (`/admin/*` no projeto 1; `/api/admin/financial-report` e `DELETE /api/users/:id` no projeto 2) exigem `X-Admin-Token` igual a `ADMIN_TOKEN`; sem ela, 403.
 - No projeto 3, criar ou promover usuário a `admin` ou `manager` exige o mesmo token.
-- Senhas, hashes e segredos saíram das respostas.
+- Senhas, hashes e segredos saíram das respostas; senhas passam a ser gravadas com hash.
 - Entradas inválidas que causavam 500 ou corrompiam dados passam a receber 4xx.
 - Nos projetos Python, o padrão é debug desligado e bind em `127.0.0.1` (`HOST=0.0.0.0` para expor).
+- Exclusão de produto (1), de usuário (2) e de categoria (3) não deixa mais registros órfãos (mesma resposta de sucesso).
 - O projeto 2 passou a exigir Node 20.17 ou superior, por causa da atualização do `sqlite3`.
 
-A lista completa está em cada relatório.
+A lista completa, com a rota, o antes e o depois, está em cada relatório. Alguns detalhes foram decididos na Fase 3 e
+aparecem só no resumo final da skill, não no relatório aprovado: no projeto 3, `/tasks/<id>` responde 404 antes de 403
+(o dono só é conhecido depois de carregar a task); no projeto 2, o texto de sucesso da exclusão de usuário mudou e o
+cartão recusado não cria mais a conta.
 
 ### Pendências conhecidas
 
 | Projeto | Pendência |
 |---|---|
-| Todos | Segredos antigos continuam no histórico do git e devem ser considerados comprometidos |
-| Todos | Rotas comuns seguem sem autenticação: exigir login quebraria os clientes atuais |
-| 1 e 3 | CORS configurável, mas aberto por padrão |
-| 1 | Chaves estrangeiras só em bancos novos; excluir produto não trata itens de pedido; cancelamento não devolve estoque; alterar status de pedido inexistente responde 200 |
-| 2 | Falta decidir a política de exclusão de usuário (cascata, anonimização ou bloqueio); `prebuild-install`, dependência do `sqlite3`, segue deprecated |
-| 3 | `NotificationService` sem chamador e verificação de token ainda não usada por rotas; formato de cor e tamanho de nomes sem validação; seed com senhas curtas |
+| Todos | Segredos antigos continuam no histórico do git e devem ser considerados comprometidos (ação fora do código) |
+| 1 e 3 | CORS configurável por `CORS_ORIGINS`, mas aberto por padrão (MEDIUM; mudar o padrão quebraria clientes) |
+| 1 | Cancelar pedido não devolve estoque (igual ao original; depende de regra de negócio) |
+| 2 | Pacotes deprecated transitivos do `sqlite3` (`prebuild-install` etc.): sem alternativa compatível |
+| 3 | `NotificationService` segue sem chamador (igual ao original) |
+
+Nenhum finding CRITICAL ou HIGH ficou pendente por motivo de contrato.
 
 ### Comportamento em stacks diferentes
 
 - No monólito (projeto 1), a Fase 3 criou a estrutura inteira. No projeto já em camadas (3), preservou as pastas e completou o que faltava.
 - No Node/Express, a skill identificou problemas próprios da stack: queda do processo com `card` numérico, pirâmide de callbacks no relatório e pacotes deprecated no lockfile.
 - Em Python, a detecção de deprecated apontou `utcnow` e `Query.get` no projeto 3 e informou que não havia ocorrência no projeto 1.
-- As fases 1 e 2 levaram cerca de 2 minutos; a Fase 3, de 4 a 7 minutos.
+- Sem login no projeto 2, a skill aplicou a prova de senha no checkout em vez de criar um sistema de tokens.
+- As fases 1 e 2 levaram de 1,6 a 3,2 minutos; a Fase 3, de 4,2 a 7 minutos.
 - A busca textual não encontra God Class, transação ausente nem falta de autorização: esses findings vêm da leitura orientada pelo catálogo.
 
 ## Como Executar
@@ -536,7 +636,8 @@ cd ../task-manager-api
 claude "/refactor-arch ../reports/audit-project-3.md"
 ```
 
-Sem o argumento, o relatório é salvo como `reports/audit-<pasta-do-projeto>.md`. Ao fim da Fase 2, responda `y`
+No Git Bash do Windows, o `/refactor-arch` inicial vira um caminho de arquivo: defina `MSYS_NO_PATHCONV=1` antes do
+comando (ou use o PowerShell). Sem o argumento, o relatório é salvo como `reports/audit-<pasta-do-projeto>.md`. Ao fim da Fase 2, responda `y`
 para refatorar ou `n` para encerrar.
 
 O código deste repositório **já está refatorado**. Para repetir a execução sobre o código original:
@@ -562,25 +663,31 @@ pip install -r requirements.txt
 ADMIN_TOKEN=teste python app.py
 # em outro terminal
 curl http://127.0.0.1:5000/health
-curl http://127.0.0.1:5000/produtos
+curl http://127.0.0.1:5000/produtos                      # 401: exige login
+TOKEN=$(curl -s -X POST -H "Content-Type: application/json" \
+     -d '{"email":"joao@email.com","senha":"123456"}' http://127.0.0.1:5000/login | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:5000/produtos
 curl -X POST -H "X-Admin-Token: teste" -H "Content-Type: application/json" \
      -d '{"sql":"SELECT COUNT(*) AS n FROM produtos"}' http://127.0.0.1:5000/admin/query
 
 # Projeto 2 (outras requisições de exemplo em api.http)
 cd ../ecommerce-api-legacy
 npm install
-ADMIN_TOKEN=teste npm start
+ADMIN_TOKEN=teste SEED_USER_PASSWORD=123 npm start
 # em outro terminal
+curl -X POST -H "Content-Type: application/json"      -d '{"usr":"Ana","eml":"ana@x.com","pwd":"segredo1","c_id":2,"card":"4111222233334444"}' http://localhost:3000/api/checkout
 curl -H "X-Admin-Token: teste" http://localhost:3000/api/admin/financial-report
 
 # Projeto 3
 cd ../task-manager-api
 python -m venv .venv && . .venv/Scripts/activate
 pip install -r requirements.txt
-python seed.py && python app.py
+ADMIN_TOKEN=teste python seed.py && ADMIN_TOKEN=teste python app.py
 # em outro terminal
-curl http://127.0.0.1:5000/tasks
-curl http://127.0.0.1:5000/reports/summary
+curl http://127.0.0.1:5000/tasks                          # 401: exige login
+TOKEN=$(curl -s -X POST -H "Content-Type: application/json"      -d '{"email":"joao@email.com","password":"1234"}' http://127.0.0.1:5000/login | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:5000/tasks
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:5000/reports/summary
 ```
 
 ### Ordem de execução

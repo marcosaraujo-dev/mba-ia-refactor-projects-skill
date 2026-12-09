@@ -1,58 +1,50 @@
 # ecommerce-api-legacy
 
-LMS API (com fluxo de checkout) em Node.js/Express usada como entrada do desafio `refactor-arch`.
+LMS API (com fluxo de checkout) em Node.js/Express, refatorada para MVC em camadas.
 
 ## Como rodar
 
-Requer Node.js 20.17 ou superior.
-
 ```bash
 npm install
+cp .env.example .env   # ajuste os valores (o .env não é versionado)
 npm start
 ```
 
-A aplicação sobe em `http://localhost:3000`. O banco SQLite é em memória e já carrega seeds automaticamente no boot.
+A aplicação sobe em `http://localhost:3000` (ou `PORT`). O banco SQLite é em memória e o schema e o seed são
+criados no boot, antes de aceitar requisições.
 
-## Configuração
+## Variáveis de ambiente
 
-Variáveis de ambiente (modelo em `.env.example`):
-
-| Variável | Uso |
+| Variável | Descrição |
 |---|---|
 | `PORT` | Porta HTTP (padrão 3000) |
-| `ADMIN_TOKEN` | Libera as rotas administrativas, enviado no header `X-Admin-Token`. Sem ela, respondem 403 |
-| `PAYMENT_GATEWAY_KEY` | Chave do gateway (ainda simulado). Obrigatória com `NODE_ENV=production` |
-
-Para carregar um arquivo `.env`:
-
-```bash
-cp .env.example .env
-node --env-file=.env src/app.js
-```
+| `NODE_ENV` | `production` exige `PAYMENT_GATEWAY_KEY` |
+| `ADMIN_TOKEN` | Token do header `X-Admin-Token` para rotas administrativas. Sem ele, essas rotas respondem 403 |
+| `PAYMENT_GATEWAY_KEY` | Chave do gateway de pagamento |
+| `SEED_USER_PASSWORD` | Senha do usuário seed `leonan@fullcycle.com.br` (sem ela, a conta não tem senha utilizável) |
 
 ## Rotas
 
 | Método | Caminho | Acesso |
 |---|---|---|
-| POST | `/api/checkout` | público |
-| GET | `/api/admin/financial-report` | administrativo |
-| DELETE | `/api/users/:id` | administrativo |
-
-Exemplos de requisições estão em `api.http`.
+| POST | `/api/checkout` | Público. Corpo: `usr`, `eml`, `pwd`, `c_id`, `card`. Conta existente exige a senha correta; conta nova exige `pwd` |
+| GET | `/api/admin/financial-report` | Header `X-Admin-Token` |
+| DELETE | `/api/users/:id` | Header `X-Admin-Token`; remove matrículas e pagamentos do usuário |
 
 ## Estrutura
 
 ```
 src/
-  app.js          entry point
-  createApp.js    composition root
-  config/         ambiente e constantes
-  database/       conexão, transações, schema e seed
-  models/         acesso a dados
-  services/       regras de negócio
-  controllers/    tradução HTTP
-  routes/         mapeamento de rotas
-  middlewares/    autenticação administrativa e erros
-  validators/     validação de entrada
-  utils/          erros, logger e hash de senha
+├── app.js            entry point (boot assíncrono)
+├── createApp.js      composition root (injeção de dependências)
+├── config/           leitura de variáveis de ambiente
+├── database/         conexão SQLite (Promises + transações) e schema/seed
+├── models/           acesso a dados
+├── services/         regras de negócio (checkout, relatório, usuários, senha, gateway)
+├── controllers/      validação de entrada e resposta
+├── routes/           mapeamento de rotas
+├── middlewares/      autenticação admin, erro central, async handler
+└── utils/            constantes, erros, validadores, logger
 ```
+
+Exemplos de requisições estão em `api.http`.

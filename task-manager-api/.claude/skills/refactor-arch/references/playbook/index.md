@@ -8,7 +8,7 @@ Leia somente os arquivos que cobrem os findings do relatório.
 | AP-02 | T02 Segredos para configuração de ambiente | [security.md](security.md) |
 | AP-04 | T03 Proteger endpoint administrativo | [security.md](security.md) |
 | AP-05 | T04 Hash de senha e serialização segura | [security.md](security.md) |
-| AP-09 | T05 Token assinado e controle de privilégio | [security.md](security.md) |
+| AP-09 | T05 Autenticação, autorização e privilégio | [security.md](security.md) |
 | AP-03 | T06 Dividir God Class em camadas | [architecture.md](architecture.md) |
 | AP-06 | T07 Controller fino e service com a regra | [architecture.md](architecture.md) |
 | AP-07 | T08 Factory e injeção de dependência | [architecture.md](architecture.md) |

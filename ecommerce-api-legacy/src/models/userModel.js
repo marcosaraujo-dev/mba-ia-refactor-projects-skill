@@ -1,16 +1,24 @@
-function createUserModel(db) {
-    return {
-        findByEmail: (email, connection = db) =>
-            connection.get('SELECT id FROM users WHERE email = ?', [email]),
+// Acesso a dados de usuários. `exec` permite rodar dentro de uma transação.
+class UserModel {
+    constructor(db) {
+        this.db = db;
+    }
 
-        async create({ name, email, passwordHash }, connection = db) {
-            const { lastID } = await connection.run(
-                'INSERT INTO users (name, email, pass) VALUES (?, ?, ?)', [name, email, passwordHash]);
-            return lastID;
-        },
+    findByEmail(email, exec = this.db) {
+        return exec.get('SELECT id, pass FROM users WHERE email = ?', [email]);
+    }
 
-        deleteById: (id, connection = db) => connection.run('DELETE FROM users WHERE id = ?', [id]),
-    };
+    async create({ name, email, passwordHash }, exec = this.db) {
+        const result = await exec.run(
+            'INSERT INTO users (name, email, pass) VALUES (?, ?, ?)',
+            [name, email, passwordHash]
+        );
+        return result.lastID;
+    }
+
+    async deleteById(id, exec = this.db) {
+        await exec.run('DELETE FROM users WHERE id = ?', [id]);
+    }
 }
 
-module.exports = { createUserModel };
+module.exports = UserModel;

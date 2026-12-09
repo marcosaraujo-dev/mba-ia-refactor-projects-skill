@@ -1,8 +1,12 @@
-"""Exceções de aplicação; o status é aplicado pelo handler central."""
+"""Exceções de aplicação: cada uma carrega o status HTTP da resposta."""
 
 
 class AppError(Exception):
     status = 400
+
+    def __init__(self, message):
+        super().__init__(message)
+        self.message = message
 
 
 class ValidationError(AppError):
@@ -16,6 +20,9 @@ class UnauthorizedError(AppError):
 class ForbiddenError(AppError):
     status = 403
 
+    def __init__(self, message='Acesso negado'):
+        super().__init__(message)
+
 
 class NotFoundError(AppError):
     status = 404
@@ -25,5 +32,5 @@ class ConflictError(AppError):
     status = 409
 
 
-class PersistenceError(AppError):
+class ServerError(AppError):
     status = 500
