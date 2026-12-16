@@ -146,7 +146,9 @@ Outras decisões:
 Execuções com Claude Code 2.1.333 em 09/12/2026, em modo não interativo (`claude -p`, respondendo `y` na mesma
 sessão após a Fase 2), sobre o código original (commit `6d1ce62`) e usando apenas as configurações do projeto.
 Esta é a **segunda rodada**: a primeira (02/12/2026) foi reprovada porque o AP-09 (HIGH) ficou como pendência
-(ver [Revisão do AP-09](#revisão-do-ap-09)). Relatórios em [`reports/`](reports/).
+(ver [Revisão do AP-09](#revisão-do-ap-09)). Depois, o projeto 3 foi executado de novo em 16/12/2026 (**terceira rodada**, com
+Claude Code 2.1.348) por causa do AP-08 (ver [Revisão do AP-08](#revisão-do-ap-08)); o relatório, o código e o log desse
+projeto são dessa data. Relatórios em [`reports/`](reports/).
 
 ### Resumo das auditorias
 
@@ -291,7 +293,7 @@ Nenhuma resposta 5xx em 99 requisições (50 + 14 + 35).
 
 ### Logs das aplicações após a refatoração
 
-Gerados em 09/12/2026 por esse roteiro, que copia cada projeto para um diretório temporário, sobe a aplicação, faz login
+Gerados em 09/12/2026 por esse roteiro (projeto 3 refeito em 16/12/2026), que copia cada projeto para um diretório temporário, sobe a aplicação, faz login
 quando há login, chama as rotas (sucesso e erro) e grava as respostas e a saída do servidor. `ADMIN_TOKEN` de teste
 definido; os casos sem credencial estão indicados. Nos logs, horários e avisos do servidor de desenvolvimento foram omitidos.
 
@@ -534,7 +536,7 @@ WARNING services.admin_service: Banco de dados resetado
 - No projeto 3, criar ou promover usuário a `admin` ou `manager` exige o mesmo token.
 - Senhas, hashes e segredos saíram das respostas; senhas passam a ser gravadas com hash.
 - Entradas inválidas que causavam 500 ou corrompiam dados passam a receber 4xx.
-- Nos projetos Python, o padrão é debug desligado e bind em `127.0.0.1` (`HOST=0.0.0.0` para expor).
+- Nos projetos Python, o padrão é debug desligado e bind em `127.0.0.1` (`HOST=0.0.0.0` no projeto 1 e `APP_HOST=0.0.0.0` no projeto 3 para expor).
 - Exclusão de produto (1), de usuário (2) e de categoria (3) não deixa mais registros órfãos (mesma resposta de sucesso).
 - O projeto 2 passou a exigir Node 20.17 ou superior, por causa da atualização do `sqlite3`.
 
