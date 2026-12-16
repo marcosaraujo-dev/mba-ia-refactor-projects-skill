@@ -1,6 +1,6 @@
+from constants import CLOSED_STATUSES, DEFAULT_PRIORITY, STATUS_PENDING
 from database import db
 from utils.clock import utc_now
-from utils.constants import DEFAULT_PRIORITY, FINISHED_STATUSES, STATUS_PENDING
 
 
 class Task(db.Model):
@@ -21,26 +21,11 @@ class Task(db.Model):
     user = db.relationship('User', backref='tasks')
     category = db.relationship('Category', backref='tasks')
 
-    # ---- regras ----
-
     def is_overdue(self, now=None):
+        """Prazo vencido e tarefa ainda aberta (nem concluída nem cancelada)."""
         if not self.due_date:
             return False
-        return self.due_date < (now or utc_now()) and self.status not in FINISHED_STATUSES
-
-    @staticmethod
-    def overdue_filter(now):
-        """Equivalente SQL de `is_overdue`, para contagens e listagens."""
-        return db.and_(Task.due_date.isnot(None), Task.due_date < now,
-                       Task.status.notin_(FINISHED_STATUSES))
-
-    @classmethod
-    def count_grouped_by(cls, column):
-        """Contagem de tasks agrupada por coluna, em uma única consulta."""
-        rows = db.session.execute(db.select(column, db.func.count()).group_by(column)).all()
-        return {key: total for key, total in rows}
-
-    # ---- serialização ----
+        return self.due_date < (now or utc_now()) and self.status not in CLOSED_STATUSES
 
     def to_dict(self):
         return {
@@ -62,13 +47,13 @@ class Task(db.Model):
         data['overdue'] = self.is_overdue()
         return data
 
-    def to_list_dict(self):
+    def to_listing_dict(self):
         data = self.to_dict_with_overdue()
         data['user_name'] = self.user.name if self.user else None
         data['category_name'] = self.category.name if self.category else None
         return data
 
-    def to_summary_dict(self):
+    def to_user_task_dict(self):
         return {
             'id': self.id,
             'title': self.title,

@@ -1,40 +1,24 @@
 # task-manager-api
 
-API de Task Manager em Python/Flask (MVC em camadas: `routes` → `controllers` → `services` → `models`).
+API de Task Manager em Python/Flask usada como entrada do desafio `refactor-arch`. Diferente dos outros projetos, este já possui alguma separação de camadas (`models/`, `routes/`, `services/`, `utils/`), mas ainda contém problemas arquiteturais e de qualidade.
 
 ## Como rodar
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env      # opcional; ajuste as variáveis
-python seed.py            # popula tasks.db com usuários, categorias e tasks de exemplo
+cp .env.example .env   # preencha SECRET_KEY e ADMIN_TOKEN
+python seed.py
 python app.py
 ```
 
-A aplicação sobe em `http://127.0.0.1:5000` (debug desligado por padrão). Rode o `seed.py` antes do primeiro boot,
-caso contrário não haverá usuário para fazer login.
-
-## Configuração (variáveis de ambiente)
-
-Ver `.env.example`. Principais: `SECRET_KEY` (assina os tokens; sem ela, usa chave efêmera fora de produção e
-**falha em produção** com `APP_ENV=production`), `ADMIN_TOKEN`, `TOKEN_TTL`, `DATABASE_URL`, `FLASK_DEBUG`, `HOST`,
-`PORT`, `CORS_ORIGINS`, `SMTP_*`.
+Configuração por variáveis de ambiente (ver `.env.example`): `SECRET_KEY` (obrigatória com `APP_ENV=production`; em desenvolvimento, se ausente, é gerada a cada boot e os tokens não sobrevivem a reinício), `ADMIN_TOKEN`, `DATABASE_URI`, `CORS_ORIGINS`, `APP_HOST` (padrão `127.0.0.1`), `APP_PORT`, `FLASK_DEBUG` (padrão desligado), `TOKEN_TTL_SECONDS`, `EMAIL_*`.
 
 ## Autenticação
 
-1. `POST /login` com `{"email", "password"}` devolve `token` (assinado, com expiração).
-2. Envie `Authorization: Bearer <token>` nas demais rotas. Públicas: `GET /`, `GET /health`, `POST /login`, `POST /users`.
-3. Usuário comum acessa apenas os próprios recursos (usuário, tasks, relatório). Listagens gerais, `/tasks/search`,
-   `/tasks/stats`, `/reports/summary` e escrita de categorias exigem papel `admin` ou o header `X-Admin-Token`
-   (valor de `ADMIN_TOKEN`). Criar usuário com papel `admin`/`manager` exige `X-Admin-Token`.
-
-Senhas antigas (MD5) continuam válidas e são regravadas com hash forte no primeiro login.
+`POST /login` devolve um `token` assinado com expiração. Todas as rotas, exceto `GET /`, `GET /health`, `POST /login` e `POST /users`, exigem `Authorization: Bearer <token>` (401 se ausente, inválido ou expirado). Usuário comum acessa só os próprios recursos; `admin` e `manager` (privilegiados) acessam os de todos (403 `Acesso negado` caso contrário). Criar usuário com papel diferente de `user` e alterar `role` exigem o header `X-Admin-Token` igual a `ADMIN_TOKEN`.
 
 ## Estrutura
 
-```
-app.py          composition root (create_app)      config.py   configuração por ambiente
-routes/         método + caminho + guarda          controllers/ entrada/saída HTTP
-services/       regra de negócio e transações      models/      entidades, consultas e serialização
-middlewares/    autenticação e erro central        utils/       constantes, validadores, relógio
-```
+`routes/` (mapeamento e guardas) → `controllers/` (entrada/saída HTTP) → `validators/` e `services/` (regra e transação) → `models/` (entidades). `factory.py` é o composition root; `middleware/` guarda autenticação e tratamento central de erros.
+
+A aplicação sobe em `http://localhost:5000`. O `seed.py` popula o banco SQLite (`tasks.db`) com usuários, categorias e tasks de exemplo — **rode-o antes do primeiro boot**, caso contrário os endpoints vão retornar listas vazias.

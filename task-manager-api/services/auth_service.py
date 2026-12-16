@@ -1,54 +1,39 @@
-"""Login e emissão/leitura de tokens assinados com expiração."""
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from sqlalchemy import select
 
-from database import db
+from exceptions import ForbiddenError, UnauthorizedError
 from models.user import User
-from services.transaction import transaction
-from utils.errors import ForbiddenError, UnauthorizedError, ValidationError
+from services.persistence import commit_or_fail
 
 TOKEN_SALT = 'auth'
 
 
-def _serializer(config):
-    return URLSafeTimedSerializer(config['SECRET_KEY'], salt=TOKEN_SALT)
-
-
-def issue_token(config, user):
-    return _serializer(config).dumps({'uid': user.id, 'role': user.role})
-
-
-def read_token(config, token):
-    try:
-        return _serializer(config).loads(token, max_age=config['TOKEN_TTL'])
-    except (BadSignature, SignatureExpired):
-        return None
-
-
 class AuthService:
-    def __init__(self, config):
-        self.config = config
+    def __init__(self, session, settings):
+        self.session = session
+        self.settings = settings
+        self.serializer = URLSafeTimedSerializer(settings.secret_key, salt=TOKEN_SALT)
 
-    def login(self, email, password):
-        if not email or not password:
-            raise ValidationError('Email e senha são obrigatórios')
+    def issue_token(self, user):
+        return self.serializer.dumps({'uid': user.id, 'role': user.role})
 
-        user = None
-        if isinstance(email, str) and isinstance(password, str):
-            user = db.session.execute(db.select(User).filter_by(email=email)).scalars().first()
+    def read_token(self, token):
+        try:
+            return self.serializer.loads(token, max_age=self.settings.token_ttl)
+        except (BadSignature, SignatureExpired):
+            return None
+
+    def authenticate(self, email, password):
+        user = self.session.execute(select(User).filter_by(email=email)).scalars().first()
         if not user or not user.check_password(password):
             raise UnauthorizedError('Credenciais inválidas')
         if not user.active:
             raise ForbiddenError('Usuário inativo')
-
-        self._upgrade_legacy_hash(user, password)
-        return {
-            'message': 'Login realizado com sucesso',
-            'user': user.to_dict(),
-            'token': issue_token(self.config, user),
-        }
-
-    def _upgrade_legacy_hash(self, user, password):
-        if not user.uses_legacy_hash():
-            return
-        with transaction('Erro ao atualizar'):
+        if user.uses_legacy_hash():
             user.set_password(password)
+            commit_or_fail(self.session, 'Erro ao atualizar credenciais')
+        return user
+
+    def find_active_user(self, user_id):
+        user = self.session.get(User, user_id)
+        return user if user and user.active else None

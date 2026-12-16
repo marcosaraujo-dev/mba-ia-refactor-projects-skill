@@ -29,6 +29,35 @@ concorrentes não se misturem.
 - Exclusão com dependentes: apague ou desvincule na mesma transação, ou use chave estrangeira com
   `ON DELETE`. Decida pelo comportamento menos destrutivo para histórico financeiro e declare.
 
+### SQLite: habilitar as chaves estrangeiras (obrigatório, com ou sem ORM)
+
+SQLite **ignora** `FOREIGN KEY` enquanto `PRAGMA foreign_keys=ON` não for executada, e a pragma vale **por
+conexão**. Declarar a FK no schema/modelo não basta. A limpeza de dependentes (`UPDATE ... NULL`, `DELETE`)
+continua obrigatória; a pragma é a rede de segurança que impede órfãos por qualquer outro caminho.
+
+```python
+# sqlite3 direto: na função que abre a conexão
+conexao.execute("PRAGMA foreign_keys = ON")
+
+# SQLAlchemy / Flask-SQLAlchemy: listener de conexão, registrado uma vez (ex.: database.py)
+import sqlite3
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
+
+@event.listens_for(Engine, "connect")
+def enable_sqlite_foreign_keys(dbapi_connection, _record):
+    if isinstance(dbapi_connection, sqlite3.Connection):   # não afeta outros bancos
+        dbapi_connection.execute("PRAGMA foreign_keys=ON")
+```
+
+```js
+await db.exec('PRAGMA foreign_keys = ON');   // driver sqlite: logo após abrir a conexão
+```
+
+Antes de ligar, confira que seed e rotas gravam e apagam em ordem compatível com as FKs (pai antes do filho
+ao inserir, filho antes do pai ao apagar); senão a pragma derruba fluxos que hoje passam. Um ORM não
+dispensa isto: o finding AP-08 só está fechado quando a pragma está ativa no código.
+
 ## T10 Eliminar N+1 (AP-10)
 
 ```python

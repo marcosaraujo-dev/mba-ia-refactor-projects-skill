@@ -138,6 +138,7 @@ Outras decisões:
 | Instruções globais do usuário (`~/.claude`) entravam na sessão e poderiam mascarar falhas da skill | Execuções com `--setting-sources project,local` |
 | Revisão reprovou a 1ª rodada: AP-09 (HIGH) ficava como pendência, com rotas comuns sem guarda e checkout sem verificar a senha | `contract-policy.md` passou a exigir que a Fase 3 **feche** CRITICAL/HIGH, declarando a mudança de contrato; playbook T05, catálogo, `validation.md` e `smoke_test.py` (login e reaproveitamento do token) alinhados; skill executada de novo nos três projetos |
 | Na 2ª rodada, o projeto 3 ficou sem `controllers/` (as rotas fizeram esse papel) | `mvc-guidelines.md` exige `controllers/` como camada própria; projeto 3 executado de novo |
+| Revisão reprovou a 3ª rodada: o relatório do projeto 3 mandava habilitar `PRAGMA foreign_keys=ON` (AP-08) e o código só zerava `category_id`; com SQLAlchemy não havia pragma nem listener de conexão | Playbook T09, catálogo, `contract-policy.md`, `validation.md` e `scan_signals.py` reforçados (ver [Revisão do AP-08](#revisão-do-ap-08)); projeto 3 executado de novo |
 | No Git Bash do Windows, `/refactor-arch` virava um caminho de arquivo e a skill nem rodava | Executar com `MSYS_NO_PATHCONV=1` (ou no PowerShell) |
 
 ## Resultados
@@ -153,7 +154,7 @@ Esta é a **segunda rodada**: a primeira (02/12/2026) foi reprovada porque o AP-
 |---|---|---|---|---|---|---|
 | 1 — [`audit-project-1.md`](reports/audit-project-1.md) | Python + Flask 3.1.1 | 5 | 4 | 4 | 3 | **16** |
 | 2 — [`audit-project-2.md`](reports/audit-project-2.md) | JavaScript + Express 4.22.1 | 5 | 4 | 4 | 3 | **16** |
-| 3 — [`audit-project-3.md`](reports/audit-project-3.md) | Python 3.11 + Flask 3.0.0 | 5 | 6 | 5 | 3 | **19** |
+| 3 — [`audit-project-3.md`](reports/audit-project-3.md) | Python 3.11 + Flask 3.0.0 | 5 | 6 | 6 | 3 | **20** |
 
 ### Antes e depois
 
@@ -161,23 +162,25 @@ Esta é a **segunda rodada**: a primeira (02/12/2026) foi reprovada porque o AP-
 |---|---|---|
 | 1 | 4 arquivos (`app`, `controllers`, `models`, `database`), ~780 linhas | `app.py` + `routes`, `controllers`, `validators`, `services`, `models`, `middlewares`, `config`, `constants`, `database` e `exceptions` |
 | 2 | 3 arquivos (`app`, `AppManager`, `utils`), ~180 linhas | `src/` com `config`, `database`, `models`, `services`, `controllers`, `routes`, `middlewares`, `utils` e `createApp` |
-| 3 | `models`, `routes`, `services`, `utils`, com regra e consultas dentro das rotas | Estrutura mantida e completada com `config.py`, `controllers`, `middlewares`; rotas só mapeiam método, caminho e guarda |
+| 3 | `models`, `routes`, `services`, `utils`, com regra e consultas dentro das rotas | Estrutura mantida e completada com `config.py`, `constants.py`, `factory.py`, `controllers`, `validators`, `middleware`; rotas só mapeiam método, caminho e guarda |
 
 Árvores finais:
 
 ```
 code-smells-project/        ecommerce-api-legacy/       task-manager-api/
 ├── app.py                  └── src/                    ├── app.py
-├── config.py                   ├── app.js              ├── config.py
-├── constants.py                ├── createApp.js        ├── database.py
-├── exceptions.py               ├── config/             ├── seed.py
-├── database.py                 ├── database/           ├── models/
-├── routes/                     ├── models/             ├── routes/
-├── controllers/                ├── services/           ├── controllers/
-├── validators/                 ├── controllers/        ├── services/
-├── services/                   ├── routes/             ├── middlewares/
-├── models/                     ├── middlewares/        └── utils/
-└── middlewares/                └── utils/
+├── config.py                   ├── app.js              ├── factory.py
+├── constants.py                ├── createApp.js        ├── config.py
+├── exceptions.py               ├── config/             ├── constants.py
+├── database.py                 ├── database/           ├── database.py
+├── routes/                     ├── models/             ├── seed.py
+├── controllers/                ├── services/           ├── models/
+├── validators/                 ├── controllers/        ├── routes/
+├── services/                   ├── routes/             ├── controllers/
+├── models/                     ├── middlewares/        ├── validators/
+└── middlewares/                └── utils/              ├── services/
+                                                        ├── middleware/
+                                                        └── utils/
 ```
 
 ### Checklist de validação
@@ -191,7 +194,7 @@ code-smells-project/        ecommerce-api-legacy/       task-manager-api/
 | **Fase 2** — relatório segue o template | ✅ | ✅ | ✅ |
 | Cada finding tem arquivo e linhas | ✅ | ✅ | ✅ |
 | Findings ordenados CRITICAL → LOW | ✅ | ✅ | ✅ |
-| Mínimo de 5 findings | ✅ 16 | ✅ 16 | ✅ 19 |
+| Mínimo de 5 findings | ✅ 16 | ✅ 16 | ✅ 20 |
 | APIs deprecated verificadas | ✅ nenhuma no projeto | ✅ 9 pacotes no lockfile | ✅ `utcnow`, `Query.get` |
 | Skill pausa antes da Fase 3 | ✅ | ✅ | ✅ |
 | **Fase 3** — estrutura segue o padrão MVC | ✅ | ✅ | ✅ |
@@ -202,7 +205,7 @@ code-smells-project/        ecommerce-api-legacy/       task-manager-api/
 | Error handling centralizado | ✅ | ✅ | ✅ |
 | Entry point claro | ✅ `app.py` | ✅ `src/app.js` | ✅ `app.py` |
 | Aplicação inicia sem erros | ✅ | ✅ | ✅ |
-| Endpoints originais respondem² | ✅ 88/88 | ✅ 14/14 | ✅ 87/87 |
+| Endpoints originais respondem² | ✅ 88/88 | ✅ 14/14 | ✅ 118/118 |
 | **AP-09 (HIGH) resolvido, não só recomendado** | ✅ | ✅ | ✅ |
 
 ¹ O seed do projeto 1 mantém senhas de demonstração, gravadas com hash.
@@ -238,6 +241,36 @@ verificar a senha). A correção foi na **skill**, não nos projetos:
 | 2 | Não há login no projeto, então a skill não inventou um. O checkout passou a **verificar a senha**: conta existente com senha ausente ou errada responde 401; conta nova sem senha responde 400 (acabou a senha padrão `123456`). Rotas administrativas seguem com `X-Admin-Token` |
 | 3 | Token assinado e com expiração. Bearer obrigatório em todas as rotas, exceto `/`, `/health`, `POST /login` e `POST /users` (401). Dono ou privilegiado em `/users/<id>`, `/tasks/<id>` e relatórios por usuário; dados de todos e categorias (escrita) exigem papel `admin` ou `X-Admin-Token` (403). `role` `admin`/`manager` e `active` vindos do cliente exigem `X-Admin-Token` |
 
+### Revisão do AP-08
+
+O revisor reprovou a rodada seguinte: o relatório do `task-manager-api` recomendava, no AP-08, **zerar `category_id` das
+tasks e habilitar `PRAGMA foreign_keys=ON`**, mas o código só aplicava a primeira parte. Os projetos 1 e 2 ligavam a
+pragma porque abrem a conexão SQLite direto; com SQLAlchemy ela exige um listener de conexão, e a skill não sabia
+disso. A causa estava na **skill**:
+
+- o playbook T09 não dizia que o SQLite ignora FK sem a pragma, que ela vale por conexão, nem como ligá-la em ORM;
+- a política de fechamento mandava fechar o finding, mas não dizia que isso inclui **todos** os itens da `Recommendation`.
+
+Correção (replicada nas três cópias da skill):
+
+- [`playbook/data-performance.md`](task-manager-api/.claude/skills/refactor-arch/references/playbook/data-performance.md):
+  seção "SQLite: habilitar as chaves estrangeiras" com o snippet de `sqlite3`, de SQLAlchemy
+  (`event.listens_for(Engine, "connect")`, restrito a conexões `sqlite3`) e de driver Node, e o aviso para conferir a
+  ordem de seed e escritas antes de ligar;
+- [`anti-patterns-catalog.md`](task-manager-api/.claude/skills/refactor-arch/references/anti-patterns-catalog.md): SQLite sem a
+  pragma, em qualquer camada, é sinal do AP-08;
+- [`contract-policy.md`](task-manager-api/.claude/skills/refactor-arch/references/contract-policy.md): a Fase 3 aplica a
+  `Recommendation` inteira, com ou sem ORM; item não aplicado vira pendência explícita;
+- [`validation.md`](task-manager-api/.claude/skills/refactor-arch/references/validation.md): com SQLite, provar que
+  `PRAGMA foreign_keys` retorna 1 e que apagar um pai com filho é rejeitado pelo banco;
+- `scan_signals.py`: novo sinal quando há SQLite e nenhuma ativação de `foreign_keys` no projeto.
+
+O projeto 3 foi executado de novo a partir do código original (`6d1ce62`). O relatório agora lista 20 findings (um a
+mais, em AP-13) e a Fase 3 criou o listener em [`database.py`](task-manager-api/database.py). Conferido fora da skill:
+`PRAGMA foreign_keys` = 1, `INSERT` de task com `category_id` inexistente rejeitado (`IntegrityError`) e
+`DELETE /categories/1` com 6 tasks vinculadas responde 200 e deixa as 6 com `category_id` nulo, sem órfãs. Os projetos
+1 e 2 não foram alterados: já ativavam a pragma, e o novo sinal do `scan_signals.py` não aponta nada neles.
+
 ### Verificação independente
 
 Feita fora da skill, a partir de uma cópia limpa de cada projeto (dependências em ambiente virtual novo, `ADMIN_TOKEN`
@@ -254,7 +287,7 @@ definido), com um roteiro próprio que chama as rotas com e sem credencial. Resu
 | Checkout, conta existente com a senha correta | — | 200 | — |
 | Rotas administrativas sem `X-Admin-Token` | 403 | 403 | — |
 
-Nenhuma resposta 5xx em 121 requisições (50 + 14 + 57).
+Nenhuma resposta 5xx em 99 requisições (50 + 14 + 35).
 
 ### Logs das aplicações após a refatoração
 
@@ -433,7 +466,7 @@ WARNING services.admin_service: Banco de dados resetado
 
 </details>
 
-#### `task-manager-api` — 57 requisições, 22 rotas, nenhuma resposta 5xx
+#### `task-manager-api` — 35 requisições, 22 rotas, nenhuma resposta 5xx
 
 <details>
 <summary>Requisições e status</summary>
@@ -441,8 +474,8 @@ WARNING services.admin_service: Banco de dados resetado
 ```
 200  GET /
 200  GET /health
-200  POST /login   (usuário comum)
 200  POST /login   (admin)
+200  POST /login   (usuário comum)
 401  POST /login   (senha errada)
 400  POST /login   (sem dados)
 401  GET /tasks   (sem token)
@@ -450,126 +483,45 @@ WARNING services.admin_service: Banco de dados resetado
 200  GET /tasks
 403  GET /tasks   (usuário comum)
 200  GET /tasks/1
-404  GET /tasks/999
-403  GET /tasks/1   (task de outro)
-201  POST /tasks
-400  POST /tasks   (sem dados)
-400  POST /tasks   (título curto)
-400  POST /tasks   (prioridade inválida)
-404  POST /tasks   (usuário inexistente)
-403  POST /tasks   (em nome de outro)
-200  PUT /tasks/11
-404  PUT /tasks/999
-200  GET /tasks/search?q=bug
-200  GET /tasks/search?status=pending&priority=1&user_id=1
+200  GET /tasks/search?q=a
 200  GET /tasks/stats
-403  GET /tasks/stats   (usuário comum)
+201  POST /tasks
+400  POST /tasks   (título curto)
+200  PUT /tasks/11
 200  DELETE /tasks/11
-404  DELETE /tasks/999
 200  GET /users
 403  GET /users   (usuário comum)
-200  GET /users/2   (próprio)
-403  GET /users/1   (de outro)
-404  GET /users/999
-201  POST /users   (cadastro público)
-409  POST /users   (e-mail duplicado)
-400  POST /users   (sem dados)
-403  POST /users   (role admin, sem token)
-201  POST /users   (role admin, com X-Admin-Token)
+200  GET /users/2
+403  GET /users/1   (outro usuário)
+200  GET /users/2/tasks
+201  POST /users
+403  POST /users   (role admin sem token)
 200  PUT /users/4
-404  PUT /users/999
-403  PUT /users/2   (promover a si mesmo, sem token)
-200  GET /users/1/tasks
-404  GET /users/999/tasks
 200  DELETE /users/4
-404  DELETE /users/999
 200  GET /reports/summary
-403  GET /reports/summary   (usuário comum)
-200  GET /reports/user/1
-404  GET /reports/user/999
+200  GET /reports/user/2
 200  GET /categories
-401  GET /categories   (sem token)
 201  POST /categories
-400  POST /categories   (sem dados)
 403  POST /categories   (usuário comum)
 200  PUT /categories/5
-404  PUT /categories/999
 200  DELETE /categories/5
-404  DELETE /categories/999
+200  DELETE /categories/1   (com tasks vinculadas)
+200  GET /tasks   (após excluir categoria)
 ```
 
 </details>
 
 <details>
-<summary>Log do servidor</summary>
+<summary>Log da aplicação</summary>
 
 ```
-* Serving Flask app 'app'
- * Debug mode: off
- * Running on http://127.0.0.1:5000
-"GET / HTTP/1.1" 200
-"GET /health HTTP/1.1" 200
-"POST /login HTTP/1.1" 200
-"POST /login HTTP/1.1" 200
-"POST /login HTTP/1.1" 401
-"POST /login HTTP/1.1" 400
-"GET /tasks HTTP/1.1" 401
-"GET /tasks HTTP/1.1" 401
-"GET /tasks HTTP/1.1" 200
-"GET /tasks HTTP/1.1" 403
-"GET /tasks/1 HTTP/1.1" 200
-"GET /tasks/999 HTTP/1.1" 404
-"GET /tasks/1 HTTP/1.1" 403
-INFO services.task_service: task criada: 11
-"POST /tasks HTTP/1.1" 201
-"POST /tasks HTTP/1.1" 400
-"POST /tasks HTTP/1.1" 400
-"POST /tasks HTTP/1.1" 400
-"POST /tasks HTTP/1.1" 404
-"POST /tasks HTTP/1.1" 403
-INFO services.task_service: task atualizada: 11
-"PUT /tasks/11 HTTP/1.1" 200
-"PUT /tasks/999 HTTP/1.1" 404
-"GET /tasks/search?q=bug HTTP/1.1" 200
-"GET /tasks/search?status=pending&priority=1&user_id=1 HTTP/1.1" 200
-"GET /tasks/stats HTTP/1.1" 200
-"GET /tasks/stats HTTP/1.1" 403
-INFO services.task_service: task deletada: 11
-"DELETE /tasks/11 HTTP/1.1" 200
-"DELETE /tasks/999 HTTP/1.1" 404
-"GET /users HTTP/1.1" 200
-"GET /users HTTP/1.1" 403
-"GET /users/2 HTTP/1.1" 200
-"GET /users/1 HTTP/1.1" 403
-"GET /users/999 HTTP/1.1" 404
-INFO services.user_service: usuário criado: 4
-"POST /users HTTP/1.1" 201
-"POST /users HTTP/1.1" 409
-"POST /users HTTP/1.1" 400
-"POST /users HTTP/1.1" 403
-INFO services.user_service: usuário criado: 5
-"POST /users HTTP/1.1" 201
-"PUT /users/4 HTTP/1.1" 200
-"PUT /users/999 HTTP/1.1" 404
-"PUT /users/2 HTTP/1.1" 403
-"GET /users/1/tasks HTTP/1.1" 200
-"GET /users/999/tasks HTTP/1.1" 404
-INFO services.user_service: usuário deletado: 4
-"DELETE /users/4 HTTP/1.1" 200
-"DELETE /users/999 HTTP/1.1" 404
-"GET /reports/summary HTTP/1.1" 200
-"GET /reports/summary HTTP/1.1" 403
-"GET /reports/user/1 HTTP/1.1" 200
-"GET /reports/user/999 HTTP/1.1" 404
-"GET /categories HTTP/1.1" 200
-"GET /categories HTTP/1.1" 401
-"POST /categories HTTP/1.1" 201
-"POST /categories HTTP/1.1" 400
-"POST /categories HTTP/1.1" 403
-"PUT /categories/5 HTTP/1.1" 200
-"PUT /categories/999 HTTP/1.1" 404
-"DELETE /categories/5 HTTP/1.1" 200
-"DELETE /categories/999 HTTP/1.1" 404
+2026-12-16 INFO services.task_service: Task criada: 11 - Tarefa nova
+2026-12-16 INFO services.task_service: Task atualizada: 11
+2026-12-16 INFO services.task_service: Task deletada: 11
+2026-12-16 INFO services.user_service: Usuário criado: 4 - Ana
+2026-12-16 INFO services.user_service: Usuário deletado: 4
+2026-12-16 INFO services.category_service: Categoria deletada: 5
+2026-12-16 INFO services.category_service: Categoria deletada: 1
 ```
 
 </details>

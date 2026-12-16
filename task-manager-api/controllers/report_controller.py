@@ -1,16 +1,16 @@
 from flask import jsonify
 
-from middlewares.auth import ensure_self_or_privileged
+from middleware import auth
 
 
 class ReportController:
     def __init__(self, report_service):
-        self.reports = report_service
+        self.service = report_service
 
-    def summary(self):
-        return jsonify(self.reports.summary()), 200
+    def summary_report(self):
+        return jsonify(self.service.summary()), 200
 
     def user_report(self, user_id):
-        ensure_self_or_privileged(user_id)
-        user = self.reports.get_user(user_id)
-        return jsonify(self.reports.user_report(user)), 200
+        user = self.service.get_user(user_id)
+        auth.require_owner_or_privileged(user.id)
+        return jsonify(self.service.user_report(user)), 200

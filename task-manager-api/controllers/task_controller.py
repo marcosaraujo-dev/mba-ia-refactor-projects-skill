@@ -1,45 +1,51 @@
 from flask import jsonify, request
 
-from controllers._request import json_body
-from middlewares.auth import current_user_id, ensure_self_or_privileged, is_privileged
+from controllers.request_utils import json_body
+from middleware import auth
+from validators import task_validator
 
 
 class TaskController:
     def __init__(self, task_service):
-        self.tasks = task_service
+        self.service = task_service
 
-    def list(self):
-        return jsonify(self.tasks.list_tasks()), 200
+    def list_tasks(self):
+        return jsonify([task.to_listing_dict() for task in self.service.list_all()]), 200
 
-    def get(self, task_id):
-        task = self._accessible_task(task_id)
+    def get_task(self, task_id):
+        task = self.service.get(task_id)
+        auth.require_owner_or_privileged(task.user_id)
         return jsonify(task.to_dict_with_overdue()), 200
 
-    def create(self):
-        data = json_body()
-        task = self.tasks.create(data, current_user_id(), is_privileged())
+    def create_task(self):
+        payload = task_validator.validate_create(json_body())
+        auth.require_can_assign(payload['user_id'])
+        task = self.service.create(payload)
         return jsonify(task.to_dict()), 201
 
-    def update(self, task_id):
-        task = self._accessible_task(task_id)
+    def update_task(self, task_id):
+        task = self.service.get(task_id)
+        auth.require_owner_or_privileged(task.user_id)
         data = json_body()
-        self.tasks.update(task, data, current_user_id(), is_privileged())
-        return jsonify(task.to_dict()), 200
+        if not data:
+            return jsonify({'error': 'Dados inválidos'}), 400
+        if 'user_id' in data:
+            auth.require_can_assign(data['user_id'] or None, task.user_id)
+        return jsonify(self.service.update(task, data).to_dict()), 200
 
-    def delete(self, task_id):
-        task = self._accessible_task(task_id)
-        self.tasks.delete(task)
+    def delete_task(self, task_id):
+        task = self.service.get(task_id)
+        auth.require_owner_or_privileged(task.user_id)
+        self.service.delete(task)
         return jsonify({'message': 'Task deletada com sucesso'}), 200
 
-    def search(self):
-        return jsonify(self.tasks.search(request.args)), 200
+    def search_tasks(self):
+        filters = task_validator.parse_search_filters(request.args)
+        if filters['user_id'] is None:
+            auth.require_privileged()
+        else:
+            auth.require_owner_or_privileged(filters['user_id'])
+        return jsonify([task.to_dict() for task in self.service.search(filters)]), 200
 
-    def stats(self):
-        return jsonify(self.tasks.stats()), 200
-
-    def _accessible_task(self, task_id):
-        """Busca a task e confere o acesso: task com dono só para o dono ou privilegiado."""
-        task = self.tasks.get(task_id)
-        if task.user_id is not None:
-            ensure_self_or_privileged(task.user_id)
-        return task
+    def task_stats(self):
+        return jsonify(self.service.stats()), 200

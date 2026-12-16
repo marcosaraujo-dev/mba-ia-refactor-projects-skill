@@ -1,25 +1,25 @@
 from flask import jsonify
 
-from controllers._request import json_body
+from controllers.request_utils import json_body
+from validators import category_validator
 
 
 class CategoryController:
     def __init__(self, category_service):
-        self.categories = category_service
+        self.service = category_service
 
-    def list(self):
-        return jsonify(self.categories.list_categories()), 200
+    def list_categories(self):
+        return jsonify(self.service.list_with_task_counts()), 200
 
-    def create(self):
-        category = self.categories.create(json_body())
-        return jsonify(category.to_dict()), 201
+    def create_category(self):
+        payload = category_validator.validate_create(json_body())
+        return jsonify(self.service.create(payload).to_dict()), 201
 
-    def update(self, cat_id):
-        category = self.categories.get(cat_id)
-        self.categories.update(category, json_body(allow_empty=True))
-        return jsonify(category.to_dict()), 200
+    def update_category(self, cat_id):
+        category = self.service.get(cat_id)
+        changes = category_validator.validate_update(json_body())
+        return jsonify(self.service.update(category, changes).to_dict()), 200
 
-    def delete(self, cat_id):
-        category = self.categories.get(cat_id)
-        self.categories.delete(category)
+    def delete_category(self, cat_id):
+        self.service.delete(self.service.get(cat_id))
         return jsonify({'message': 'Categoria deletada'}), 200

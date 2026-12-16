@@ -69,6 +69,8 @@ Ajuste um nível quando o contexto justificar (ex.: injection em script local se
 - Sequência de inserts/updates dependentes sem `transaction`/`commit` único e `rollback`.
 - Verificação seguida de escrita sem proteção (estoque, unicidade).
 - Exclusão que deixa filhos órfãos; ausência de chaves estrangeiras.
+- SQLite sem `PRAGMA foreign_keys=ON` em qualquer camada (driver ou ORM, ex.: SQLAlchemy sem listener de conexão):
+  a FK declarada não é imposta.
 
 ### AP-09 Autenticação falsa ou ausente — HIGH
 - Token previsível ou não verificado; login que não produz credencial usada depois.

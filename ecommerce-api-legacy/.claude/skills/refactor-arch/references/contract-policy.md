@@ -17,6 +17,11 @@ ordem de checagem. Mensagem nova só para rejeição que antes não existia.
 contrato ou "quebraria os clientes atuais".** Se a correção exige mudança observável, a Fase 2 a declara em
 `Contract Changes` e o usuário a aprova ao responder `y`; a Fase 3 a aplica.
 
+**Aplique a `Recommendation` inteira.** Cada item da recomendação de um finding CRITICAL/HIGH é uma
+correção a aplicar (ex.: "limpar dependentes **e** habilitar `PRAGMA foreign_keys=ON`"), com ou sem ORM.
+Aplicar só parte do que o relatório recomenda é inconsistência: o relatório final lista cada item com o
+arquivo onde foi aplicado, e o item não aplicado vira pendência explícita com motivo.
+
 Só ficam como pendência, com motivo explícito:
 
 1. Ação que o código não pode executar (rotacionar segredo já versionado, reescrever histórico do git).

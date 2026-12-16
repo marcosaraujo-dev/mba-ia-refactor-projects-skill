@@ -76,6 +76,9 @@ declarada em `Contract Changes`; uma mensagem diferente para a mesma entrada rej
 - Log de boot sem traceback nem aviso de deprecation introduzido por você.
 - Os ataques apontados no relatório deixam de funcionar (acrescente requisições que tentem reproduzi-los).
 - Cálculos e relatórios com dados criados no próprio manifesto, para que os totais sejam comparados.
+- Projeto com SQLite: prove que `PRAGMA foreign_keys` retorna 1 em uma conexão real da aplicação (ex.: Flask,
+  dentro de `app_context`, `db.session.execute(text('PRAGMA foreign_keys')).scalar()`), e que apagar o pai
+  de um filho não tratado é rejeitado pelo banco.
 - Novo `scan_signals.py`: cada sinal restante é corrigido ou justificado.
 - Nenhum arquivo temporário, banco ou dependência deixado no projeto.
 

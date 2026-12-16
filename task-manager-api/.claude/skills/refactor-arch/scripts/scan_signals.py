@@ -64,9 +64,28 @@ def lockfile_deprecations(root):
                        "file": relative(path, root), "line": number, "snippet": line.strip()[:120]}
 
 
+SQLITE_USE = re.compile(r"sqlite3\.connect\(|sqlite:///|sqlite\.open\(|from ['\"]sqlite['\"]|require\(['\"]sqlite3?['\"]\)")
+FK_PRAGMA = re.compile(r"(?i)foreign_keys")
+
+
+def sqlite_without_foreign_keys(root, sources):
+    """AP-08: SQLite em uso e nenhuma ativação de PRAGMA foreign_keys no projeto."""
+    first, enabled = None, False
+    for path, _ in sources:
+        for number, line in enumerate(read_lines(path), 1):
+            if FK_PRAGMA.search(line):
+                enabled = True
+            if first is None and SQLITE_USE.search(line):
+                first = {"rule": "AP-08", "signal": "SQLite sem PRAGMA foreign_keys=ON no projeto",
+                         "file": relative(path, root), "line": number, "snippet": line.strip()[:120]}
+    return [first] if first and not enabled else []
+
+
 def scan(root):
     found = []
-    for path, _ in source_files(root):
+    sources = list(source_files(root))
+    found.extend(sqlite_without_foreign_keys(root, sources))
+    for path, _ in sources:
         lines, rel = read_lines(path), relative(path, root)
         for number, line in enumerate(lines, 1):
             for rule, label, pattern in COMPILED:

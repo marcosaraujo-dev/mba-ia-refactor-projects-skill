@@ -20,9 +20,6 @@ class UnauthorizedError(AppError):
 class ForbiddenError(AppError):
     status = 403
 
-    def __init__(self, message='Acesso negado'):
-        super().__init__(message)
-
 
 class NotFoundError(AppError):
     status = 404
@@ -32,5 +29,5 @@ class ConflictError(AppError):
     status = 409
 
 
-class ServerError(AppError):
+class PersistenceError(AppError):
     status = 500

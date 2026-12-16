@@ -1,39 +1,30 @@
-"""Constantes únicas de domínio e validação (status, papéis, limites)."""
+"""Constantes de domínio e de regra de negócio, em um único lugar."""
 
 STATUS_PENDING = 'pending'
 STATUS_IN_PROGRESS = 'in_progress'
 STATUS_DONE = 'done'
 STATUS_CANCELLED = 'cancelled'
-
 TASK_STATUSES = (STATUS_PENDING, STATUS_IN_PROGRESS, STATUS_DONE, STATUS_CANCELLED)
-FINISHED_STATUSES = (STATUS_DONE, STATUS_CANCELLED)
+CLOSED_STATUSES = (STATUS_DONE, STATUS_CANCELLED)
 
 ROLE_USER = 'user'
 ROLE_ADMIN = 'admin'
 ROLE_MANAGER = 'manager'
-
 USER_ROLES = (ROLE_USER, ROLE_ADMIN, ROLE_MANAGER)
 PRIVILEGED_ROLES = (ROLE_ADMIN, ROLE_MANAGER)
 
-TITLE_MIN_LENGTH = 3
-TITLE_MAX_LENGTH = 200
-
-PRIORITY_MIN = 1
-PRIORITY_MAX = 5
+MIN_TITLE_LENGTH = 3
+MAX_TITLE_LENGTH = 200
+MIN_PRIORITY = 1
+MAX_PRIORITY = 5
 DEFAULT_PRIORITY = 3
-HIGH_PRIORITY_MAX = 2
-PRIORITY_LABELS = {
-    1: 'critical',
-    2: 'high',
-    3: 'medium',
-    4: 'low',
-    5: 'minimal',
-}
+HIGH_PRIORITY_LIMIT = 2
+PRIORITY_LABELS = {1: 'critical', 2: 'high', 3: 'medium', 4: 'low', 5: 'minimal'}
 
-PASSWORD_MIN_LENGTH = 4
-DEFAULT_COLOR = '#000000'
-
+MIN_PASSWORD_LENGTH = 4
 EMAIL_PATTERN = r'^[a-zA-Z0-9+_.-]+@[a-zA-Z0-9.-]+$'
-DATE_FORMAT = '%Y-%m-%d'
+
+DEFAULT_CATEGORY_COLOR = '#000000'
+DUE_DATE_FORMAT = '%Y-%m-%d'
 RECENT_DAYS = 7
 PERCENT = 100

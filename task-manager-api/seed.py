@@ -1,17 +1,19 @@
 """Script para popular o banco com dados iniciais"""
-from app import app, db
+from app import app
+from database import db
 from models.task import Task
 from models.user import User
 from models.category import Category
 from datetime import timedelta
+
 from utils.clock import utc_now
 
 def seed_data():
     with app.app_context():
 
-        Task.query.delete()
-        User.query.delete()
-        Category.query.delete()
+        db.session.execute(db.delete(Task))
+        db.session.execute(db.delete(User))
+        db.session.execute(db.delete(Category))
         db.session.commit()
 
         u1 = User()
@@ -92,9 +94,8 @@ def seed_data():
 
         db.session.commit()
         print("Seed concluído com sucesso!")
-        print(f"  {User.query.count()} usuários")
-        print(f"  {Category.query.count()} categorias")
-        print(f"  {Task.query.count()} tasks")
+        for label, model in (('usuários', User), ('categorias', Category), ('tasks', Task)):
+            print(f"  {db.session.scalar(db.select(db.func.count()).select_from(model))} {label}")
 
 if __name__ == '__main__':
     seed_data()

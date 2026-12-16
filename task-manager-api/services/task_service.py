@@ -1,147 +1,138 @@
-"""Regras de tasks: CRUD, busca e estatísticas."""
 import logging
 
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import joinedload
 
-from database import db
+from constants import STATUS_CANCELLED, STATUS_DONE, STATUS_IN_PROGRESS, STATUS_PENDING
+from exceptions import NotFoundError
 from models.category import Category
 from models.task import Task
 from models.user import User
-from services.transaction import transaction
-from utils.calculations import percentage
+from services.persistence import commit_or_fail
 from utils.clock import utc_now
-from utils.constants import (
-    DEFAULT_PRIORITY, STATUS_CANCELLED, STATUS_DONE, STATUS_IN_PROGRESS, STATUS_PENDING,
-)
-from utils.errors import ForbiddenError, NotFoundError, ValidationError
-from utils.validators import (
-    as_entity_id, normalize_tags, parse_due_date, validate_priority, validate_status,
-    validate_title,
-)
+from utils.stats import completion_rate
+from validators import task_validator
 
 logger = logging.getLogger(__name__)
 
 
 class TaskService:
+    def __init__(self, session):
+        self.session = session
+
+    def list_all(self):
+        query = select(Task).options(joinedload(Task.user), joinedload(Task.category)).order_by(Task.id)
+        return self.session.execute(query).scalars().all()
+
     def get(self, task_id):
-        task = db.session.get(Task, task_id)
+        task = self.session.get(Task, task_id)
         if not task:
             raise NotFoundError('Task não encontrada')
         return task
 
-    def list_tasks(self):
-        query = db.select(Task).options(joinedload(Task.user), joinedload(Task.category))
-        tasks = db.session.execute(query.order_by(Task.id)).scalars().all()
-        return [task.to_list_dict() for task in tasks]
+    def search(self, filters):
+        query = select(Task).order_by(Task.id)
+        if filters['q']:
+            pattern = f"%{filters['q']}%"
+            query = query.where(or_(Task.title.like(pattern), Task.description.like(pattern)))
+        if filters['status']:
+            query = query.where(Task.status == filters['status'])
+        if filters['priority'] is not None:
+            query = query.where(Task.priority == filters['priority'])
+        if filters['user_id'] is not None:
+            query = query.where(Task.user_id == filters['user_id'])
+        return self.session.execute(query).scalars().all()
 
-    def create(self, data, actor_id, privileged):
-        title = data.get('title')
-        if not title:
-            raise ValidationError('Título é obrigatório')
-        validate_title(title)
-
-        status = validate_status(data.get('status', STATUS_PENDING))
-        priority = validate_priority(data.get('priority', DEFAULT_PRIORITY))
-        user_id = self._resolve_assignee(data.get('user_id'), actor_id, privileged)
-        category_id = self._resolve_category(data.get('category_id'))
-
-        task = Task(title=title, description=data.get('description', ''), status=status,
-                    priority=priority, user_id=user_id, category_id=category_id)
-        if data.get('due_date'):
-            task.due_date = parse_due_date(data['due_date'],
-                                           'Formato de data inválido. Use YYYY-MM-DD')
-        if data.get('tags'):
-            task.tags = normalize_tags(data['tags'])
-
-        with transaction('Erro ao criar task'):
-            db.session.add(task)
-        logger.info('task criada: %s', task.id)
+    def create(self, payload):
+        self._ensure_user_exists(payload['user_id'])
+        self._ensure_category_exists(payload['category_id'])
+        task = Task(title=payload['title'], description=payload['description'], status=payload['status'],
+                    priority=payload['priority'], user_id=payload['user_id'], category_id=payload['category_id'])
+        if payload['due_date']:
+            task.due_date = task_validator.parse_due_date(
+                payload['due_date'], 'Formato de data inválido. Use YYYY-MM-DD')
+        if payload['tags']:
+            task.tags = task_validator.normalize_tags(payload['tags'])
+        self.session.add(task)
+        commit_or_fail(self.session, 'Erro ao criar task')
+        logger.info('Task criada: %s - %s', task.id, task.title)
         return task
 
-    def update(self, task, data, actor_id, privileged):
-        with transaction('Erro ao atualizar'):
-            self._apply_changes(task, data, actor_id, privileged)
-            task.updated_at = utc_now()
-        logger.info('task atualizada: %s', task.id)
+    def update(self, task, data):
+        changes = self._collect_changes(data)
+        for field, value in changes.items():
+            setattr(task, field, value)
+        task.updated_at = utc_now()
+        commit_or_fail(self.session, 'Erro ao atualizar')
+        logger.info('Task atualizada: %s', task.id)
         return task
 
     def delete(self, task):
-        task_id = task.id
-        with transaction('Erro ao deletar'):
-            db.session.delete(task)
-        logger.info('task deletada: %s', task_id)
-
-    def search(self, args):
-        query = db.select(Task)
-        text = args.get('q', '')
-        if text:
-            query = query.where(db.or_(Task.title.like(f'%{text}%'),
-                                       Task.description.like(f'%{text}%')))
-        if args.get('status', ''):
-            query = query.where(Task.status == args['status'])
-        if args.get('priority', ''):
-            query = query.where(Task.priority == self._int_arg(args['priority'], 'Prioridade inválida'))
-        if args.get('user_id', ''):
-            query = query.where(Task.user_id == self._int_arg(args['user_id'], 'user_id inválido'))
-        return [task.to_dict() for task in db.session.execute(query.order_by(Task.id)).scalars()]
+        self.session.delete(task)
+        commit_or_fail(self.session, 'Erro ao deletar')
+        logger.info('Task deletada: %s', task.id)
 
     def stats(self):
-        by_status = Task.count_grouped_by(Task.status)
-        total = sum(by_status.values())
-        done = by_status.get(STATUS_DONE, 0)
-        overdue = db.session.scalar(
-            db.select(db.func.count()).select_from(Task).where(Task.overdue_filter(utc_now())))
+        counts = self._count_by(Task.status)
+        total = sum(counts.values())
+        done = counts.get(STATUS_DONE, 0)
         return {
             'total': total,
-            'pending': by_status.get(STATUS_PENDING, 0),
-            'in_progress': by_status.get(STATUS_IN_PROGRESS, 0),
+            'pending': counts.get(STATUS_PENDING, 0),
+            'in_progress': counts.get(STATUS_IN_PROGRESS, 0),
             'done': done,
-            'cancelled': by_status.get(STATUS_CANCELLED, 0),
-            'overdue': overdue,
-            'completion_rate': percentage(done, total),
+            'cancelled': counts.get(STATUS_CANCELLED, 0),
+            'overdue': self._overdue_count(),
+            'completion_rate': completion_rate(done, total),
         }
 
-    # ---- privados ----
-
-    def _apply_changes(self, task, data, actor_id, privileged):
+    def _collect_changes(self, data):
+        """Valida na ordem original e só devolve os campos presentes no corpo."""
+        changes = {}
         if 'title' in data:
-            task.title = validate_title(data['title'])
+            changes['title'] = task_validator.validate_title(data['title'])
         if 'description' in data:
-            task.description = data['description']
+            changes['description'] = task_validator.validate_description(data['description'])
         if 'status' in data:
-            task.status = validate_status(data['status'])
+            changes['status'] = task_validator.validate_status(data['status'])
         if 'priority' in data:
-            task.priority = validate_priority(data['priority'])
+            changes['priority'] = task_validator.validate_priority(data['priority'])
         if 'user_id' in data:
-            task.user_id = self._resolve_assignee(data['user_id'], actor_id, privileged)
+            changes['user_id'] = data['user_id'] or None
+            self._ensure_user_exists(changes['user_id'])
         if 'category_id' in data:
-            task.category_id = self._resolve_category(data['category_id'])
+            changes['category_id'] = data['category_id'] or None
+            self._ensure_category_exists(changes['category_id'])
         if 'due_date' in data:
-            task.due_date = (parse_due_date(data['due_date'], 'Formato de data inválido')
-                             if data['due_date'] else None)
+            changes['due_date'] = self._parse_optional_date(data['due_date'])
         if 'tags' in data:
-            task.tags = normalize_tags(data['tags'])
+            changes['tags'] = task_validator.normalize_tags(data['tags'])
+        return changes
 
-    def _resolve_assignee(self, user_id, actor_id, privileged):
-        if not user_id:
+    @staticmethod
+    def _parse_optional_date(value):
+        if not value:
             return None
-        resolved_id = as_entity_id(user_id)
-        if not privileged and resolved_id != actor_id:
-            raise ForbiddenError()
-        if resolved_id is None or not db.session.get(User, resolved_id):
+        return task_validator.parse_due_date(value, 'Formato de data inválido')
+
+    def _ensure_user_exists(self, user_id):
+        if user_id is not None and not self._exists(User, user_id):
             raise NotFoundError('Usuário não encontrado')
-        return resolved_id
 
-    def _resolve_category(self, category_id):
-        if not category_id:
-            return None
-        resolved_id = as_entity_id(category_id)
-        if resolved_id is None or not db.session.get(Category, resolved_id):
+    def _ensure_category_exists(self, category_id):
+        if category_id is not None and not self._exists(Category, category_id):
             raise NotFoundError('Categoria não encontrada')
-        return resolved_id
 
-    def _int_arg(self, value, error_message):
-        try:
-            return int(value)
-        except ValueError:
-            raise ValidationError(error_message)
+    def _exists(self, model, identifier):
+        if not isinstance(identifier, int) or isinstance(identifier, bool):
+            return False
+        return self.session.get(model, identifier) is not None
+
+    def _count_by(self, column):
+        rows = self.session.execute(select(column, func.count()).group_by(column)).all()
+        return {value: count for value, count in rows}
+
+    def _overdue_count(self):
+        now = utc_now()
+        tasks = self.session.execute(select(Task).where(Task.due_date.is_not(None))).scalars().all()
+        return sum(1 for task in tasks if task.is_overdue(now))
